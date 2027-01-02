@@ -59,9 +59,11 @@ test('a charge is broken down when it is a Pro price of either date for its mont
   assert.equal(proPricePartsForCharge(1, 115), undefined);
   assert.equal(proPricePartsForCharge(1, 188, 'plus'), undefined);
   assert.deepEqual(proPricePartsForCharge(12, 1562), { price: 1490, fee: 72, total: 1562 });
+  // ฿169 with nothing added (owner, 2027-01-03).
+  assert.deepEqual(proPricePartsForCharge(1, 169), { price: 169, fee: 0, total: 169 });
   assert.equal(proPricePartsForCharge(1, 159), undefined);
   assert.equal(proPricePartsForCharge(3, 177), undefined);
-  assert.deepEqual(PRO_SOLD_AT, { month: [159, 177, 188, 271], quarter: [489], halfYear: [849, 895], year: [1490, 1562] });
+  assert.deepEqual(PRO_SOLD_AT, { month: [159, 177, 188, 271, 169], quarter: [489], halfYear: [849, 895], year: [1490, 1562] });
 });
 
 test('each price is the lowest whole baht that leaves the owner the net target after a Thai card\'s Stripe fee', () => {

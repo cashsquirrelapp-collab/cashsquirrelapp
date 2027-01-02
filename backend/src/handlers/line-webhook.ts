@@ -1,7 +1,6 @@
 import { feedbackStep, feedbackWaiting } from '../../../shared/lineFeedback.js';
 import { noteRoomSent, roomExchange, withLineRoom, type RoomNote } from '../services/lineRoom.js';
-import { closedInLine, inNoticeWeek, salesNotice } from '../services/lineSales.js';
-import { salesLocked } from '../services/licence.js';
+import { closedInLine } from '../services/lineSales.js';
 import { appendRoomTurns } from '../ai/conversations.js';
 import { stagingLineAllowed } from '../security/staging.js';
 import { readRawBody } from '../http/guard.js';
@@ -288,7 +287,7 @@ async function answerFollow(event: LineEvent, accessToken: string): Promise<void
   if (event.source?.type !== 'user' || !lineUserId || !event.replyToken || !stagingLineAllowed(lineUserId)) return;
   if (!(await claimOnce(event.webhookEventId))) return;
   const linked = await findUserByLineId(lineUserId);
-  // Added again by an account without Pro, from the lock on: what LINE needs, instead of "พิมพ์บอกเลขาต่อได้เลย".
+  // Added again by an account whose LINE is closed (services/lineSales.ts): what LINE needs, instead of "พิมพ์บอกเลขาต่อได้เลย".
   const closed = linked ? await closedInLine(linked.user_id) : null;
   if (closed) {
     await reply(accessToken, event.replyToken, closed);
@@ -333,7 +332,7 @@ export async function welcomeAfterLink(lineUserId: string, deps: { findUserByLin
   let sheets = false;
   try {
     const user = await deps.findUserByLineId(lineUserId);
-    // From the lock on, a chat linked to an account without Pro is told what LINE needs (services/lineSales.ts).
+    // A chat linked to an account whose LINE is closed is told what LINE needs (services/lineSales.ts).
     const closed = user ? await closedInLine(user.user_id) : null;
     if (closed) return closed.at(-1)!.type === 'flex' ? closed.at(-1)! : closed[0];
     // With the free monthly allowance on (services/lineFirst.ts), an account without Pro chats too: same welcome.
@@ -464,9 +463,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           firstAnswer = true;
           if (linkedContext) linkedContext = prefetchLinkedContext(lineUserId);
         }
-        // From 11 Jan 2570 LINE is Pro's (owner, 2027-01-02, services/lineSales.ts): an account without it reads how to have it,
-        // whatever it sends, and nothing is read or saved. A link code and ไม่ต้องทัก still work. An account just made is in its week.
-        if (salesLocked(startedAt) && !firstAnswer && !(event.type === 'message' && !vaultFile && LINK_CODE.test(messageText.trim().toUpperCase())) && !/^reengage:(off|on)$/.test(messageText)) {
+        // LINE is Pro's (owner, 2027-01-03, services/lineSales.ts): an account made from 3 Jan 2570 whose week of Pro has ended reads
+        // how to have it, whatever it sends, and nothing is read or saved. A link code and ไม่ต้องทัก still work. Accounts made
+        // before keep LINE, and the yes is remembered (services/licence.ts), so their messages wait for nothing more.
+        if (!firstAnswer && !(event.type === 'message' && !vaultFile && LINK_CODE.test(messageText.trim().toUpperCase())) && !/^reengage:(off|on)$/.test(messageText)) {
           const userId = holder ? (holder.status === 'fulfilled' ? holderId(holder.value) : null) : await linkedLineAccount(lineUserId).catch(() => null);
           const closed = userId ? await closedInLine(userId) : null;
           if (closed) { await send(closed); await complete(); await syncMenu(lineUserId); return; }
@@ -605,11 +605,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ? await Promise.all([linkedContext, import('../services/lineNudges.js')]).then(([context, module]) => (
               context.user.status === 'fulfilled' ? module.chatQuestion(context.user.value, assistantReply) : null)).catch(() => null) : null;
           if (asked) assistantReply.push(asked.message);
-          // The week before the lock: what it will cost, once a person, under an answer (services/lineSales.ts). Never beside a question.
-          if (assistantReply.length && assistantReply.length < 4 && !asked && inNoticeWeek(new Date()) && linkedContext && (callsSoFar() ?? 0) < roomCallLimit() - 8) {
-            const user = (await linkedContext).user;
-            if (user.status === 'fulfilled' && user.value) assistantReply.push(...await salesNotice(user.value.user_id));
-          }
           // An empty answer is a linked message that needs no reply (an unrecognised message).
           if (assistantReply.length) await send(assistantReply);
           // How long the answer took, with no words from the chat: what to look at if LINE feels slow again.

@@ -117,7 +117,7 @@ test('Free past its five: that time is not reminded, and LINE says so once a mon
   assert.equal(result.sent, 0);
   assert.equal(result.limitNotes, 1);
   assert.equal(sent.length, 1);
-  assert.match(String((sent[0]![0] as { text: string }).text), /เดือนนี้เลขาเตือนใน LINE ครบ 5 ครั้งของบัญชีฟรีแล้วครับ สอนพิเศษน้องมิว เลยยังไม่ได้เตือน .*อัปเกรดเป็น Pro/);
+  assert.match(String((sent[0]![0] as { text: string }).text), /เดือนนี้เลขาเตือนใน LINE ครบ 5 ครั้งแล้วครับ สอนพิเศษน้องมิว เลยยังไม่ได้เตือน .*สมัคร Pro/);
   assert.equal(sent[0]![1]!.type, 'flex');
   assert.match(String((sent[0]![1] as { altText: string }).altText), /เดือนนี้เตือนใน LINE ครบโควต้าแล้ว/);
   // The fifth (Saturday the 16th) was still sent.

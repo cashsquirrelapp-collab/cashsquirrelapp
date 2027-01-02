@@ -8,6 +8,7 @@ import { createApp } from '../backend/src/http/app.js';
 import { stripe } from '../backend/src/config/stripe.js';
 import { seal } from '../backend/src/security/cookies.js';
 import { PREPAID_OFFER, licenceProductId, prepaidLookup, prepaidMetadata } from '../backend/src/services/prepaidPlans.js';
+import { forgetProMonthPrice } from '../backend/src/services/proMonthPrice.js';
 import { licencePriceAt } from '../shared/salesSystem.js';
 import { PRO_CHECKOUT_OPEN, PRO_PERIODS, proPricing } from '../shared/proPricing.js';
 const PRO_PRICING = proPricing();
@@ -28,6 +29,7 @@ const realFetch=globalThis.fetch;
 let server:Server, origin:string, order:any, session:any, creates=0, fulfilled:any[]=[], finished:any[]=[], expires=0, expirationFails=false;
 let paidOnce=false; let banned=false; let intent:any=null, intentCreates=0, qrCancelFails=false; let unknownQr=false; let qrBodies:any[]=[];
 let cardCycles:any[]=[], cardStates:any[]=[], cardSubscription:any=null;
+let flatMonth=false;
 let subscriptionRow:any=null, extraCardRows:any[]=[], cardSyncRefused=false;
 const rateKeys: Array<{p_key:string;p_limit:number}>=[];
 // Owner, 2026-10-25: only the month is on sale for now. These tests check the 6-month and yearly flows for when they
@@ -57,12 +59,14 @@ before(async()=>{
     // Has the account paid once already (services/licence.ts)?
     if(url.includes('/rest/v1/cashflow_prepaid_orders')&&url.includes('status=eq.paid')&&url.includes('select=id')) return json(paidOnce?[{id:'old'}]:[]);
     if(url.includes('/rest/v1/cashflow_prepaid_orders')) return json(url.includes('status=in.')?(order && ['reserved','open'].includes(order.status)?[order]:[]):order);
+    // What the database charges for a month of Pro: ฿188, and ฿169 once the owner ran the SQL (services/proMonthPrice.ts).
+    if(url.includes('/cashflow_pro_month_amount')) return json(flatMonth?16900:18800);
     const args=JSON.parse(String(init?.body||'{}'));
     if(url.includes('/cashflow_reserve_prepaid_checkout')) {
       const sold=args.p_tier==='web'?{months:1200,total:licencePriceAt().total}:PRO_PRICING[args.p_period as keyof typeof PRO_PRICING];
       if(!order || order.status==='expired') order={id:args.p_order_id,user_id:user.id,period:args.p_period,...(args.p_tier?{tier:args.p_tier}:{}),
         months:sold.months,
-        amount:sold.total*100,
+        amount:flatMonth&&args.p_period==='month'?16900:sold.total*100,
         method:args.p_method,price_id:args.p_price_id,livemode:false,customer_id:'cus_prepaid',
         session_id:null,request:null,checkout_url:null,status:'reserved',expires_at:new Date(Date.now()+45*60_000).toISOString()};
       return json({result:'reserved',order_id:order.id});
@@ -100,6 +104,9 @@ before(async()=>{
     if(params.lookup_keys[0]===prepaidLookup('once',Date.now(),'web')) return {data:[{id:'price_web',product:licenceProductId(),active:true,livemode:false,type:'one_time',recurring:null,
       billing_scheme:'per_unit',currency:'thb',unit_amount:licencePriceAt().total*100,lookup_key:params.lookup_keys[0],metadata:{offer_version:PREPAID_OFFER,period:'once',months:'1200',tier:'web'}}]};
     const recurring=params.lookup_keys[0].startsWith(RECURRING_OFFER);
+    if(/_flat169$/.test(params.lookup_keys[0])) return {data:[{id:`price_${recurring?'auto_':''}month_flat`,product:'prod_VTbexQEI6jrH8r',active:true,livemode:false,type:recurring?'recurring':'one_time',
+      recurring:recurring?{interval:'month',interval_count:1,usage_type:'licensed'}:null,billing_scheme:'per_unit',currency:'thb',unit_amount:16900,lookup_key:params.lookup_keys[0],
+      metadata:{offer_version:recurring?RECURRING_OFFER:PREPAID_OFFER,period:'month',months:'1'}}]};
     const period=PRO_PERIODS.find(p=>(recurring?recurringLookup(p):prepaidLookup(p))===params.lookup_keys[0])!;
     return {data:[{id:`price_${recurring?'auto_':''}${period}`,product:'prod_VTbexQEI6jrH8r',active:true,livemode:false,type:recurring?'recurring':'one_time',recurring:recurring?{interval:'month',interval_count:PRO_PRICING[period].months,usage_type:'licensed'}:null,
       billing_scheme:'per_unit',currency:'thb',unit_amount:PRO_PRICING[period].total*100,
@@ -333,8 +340,34 @@ test('direct QR refund webhook revokes the exact order and cancellation never gr
  delete process.env.KRAROK_DIRECT_QR_ENABLED;
 });
 
-// ซื้อขาด (owner, 2027-01-02: shared/salesSystem.ts): once, by QR or card, never renewing, never twice.
+// ฿169 is ฿169 (owner, 2027-01-03): the QR and the card charge what the database reserves, before and after it changes.
+test('a month of Pro by QR and by card: ฿188 until the database says ฿169, then exactly ฿169; the page is told which',async()=>{
+ const shownMonth=async()=>{forgetProMonthPrice();return ((await (await realFetch(origin+'/api/billing',{headers})).json()) as any).pro_month;};
+ try {
+  for(const [flat,total] of [[false,188],[true,169]] as const){
+   flatMonth=flat;resetQr();
+   assert.equal(await shownMonth(),total);
+   const qr=await checkout({action:'promptpay_checkout',period:'month'});assert.equal(qr.status,200,await qr.clone().text());
+   assert.equal(((await qr.json()) as any).amount,total*100);assert.equal(intent.amount,total*100);
+   payQr();assert.equal((await qrEvent()).status,200);assert.equal(fulfilled.at(-1).p_amount,total*100);
+   delete process.env.KRAROK_DIRECT_QR_ENABLED;process.env.KRAROK_CUSTOM_CARD_ENABLED='true';order=null;session=null;intent=null;
+   const card=await checkout({action:'checkout',period:'month',autoRenew:true,saveCard:true,consentVersion:CARD_CONSENT_VERSION});
+   assert.equal(card.status,200,await card.clone().text());assert.equal(session.amount_total,total*100);
+   delete process.env.KRAROK_CUSTOM_CARD_ENABLED;
+  }
+ } finally {flatMonth=false;forgetProMonthPrice();delete process.env.KRAROK_DIRECT_QR_ENABLED;delete process.env.KRAROK_CUSTOM_CARD_ENABLED;order=null;session=null;intent=null;}
+});
+test('ซื้อขาด is closed: the website is free (owner, 2027-01-03)',async()=>{
+ order=null;session=null;intent=null;const before={creates,intentCreates};
+ const closed=await checkout({action:'promptpay_checkout',period:'once',tier:'web'});
+ assert.equal(closed.status,409);assert.equal(((await closed.json()) as any).code,'licence_closed');
+ assert.equal('licence' in ((await (await realFetch(origin+'/api/billing',{headers})).json()) as any),false);
+ assert.deepEqual({creates,intentCreates},before);
+});
+
+// Kept for later, sold only where it is switched on (shared/salesSystem.ts): once, by QR or card, never renewing, never twice.
 test('ซื้อขาด by QR and by card: one payment of the day\'s price, said as what it is; the signed webhook records it',async()=>{
+ process.env.KRAROK_LICENCE_ENABLED='on';
  resetQr();const total=licencePriceAt().total*100;
  const qr=await checkout({action:'promptpay_checkout',period:'once',tier:'web'});assert.equal(qr.status,200,await qr.clone().text());
  const shown:any=await qr.json();assert.equal(shown.destination,'qr');assert.equal(shown.amount,total);assert.equal(shown.months,1200);
@@ -347,7 +380,7 @@ test('ซื้อขาด by QR and by card: one payment of the day\'s price, 
  } finally {delete process.env.KRAROK_CUSTOM_CARD_ENABLED;}
 });
 test('ซื้อขาด is refused with a renewal or another period, to an account that already paid, and as Pro',async()=>{
- order=null;session=null;intent=null;const before={creates,intentCreates};
+ process.env.KRAROK_LICENCE_ENABLED='on';order=null;session=null;intent=null;const before={creates,intentCreates};
  process.env.KRAROK_CUSTOM_CARD_ENABLED='true';
  try {
   assert.equal((await checkout({action:'checkout',period:'once',tier:'web',autoRenew:true,saveCard:true,consentVersion:CARD_CONSENT_VERSION})).status,400);
@@ -363,6 +396,7 @@ test('ซื้อขาด is refused with a renewal or another period, to an a
   assert.equal((await checkout({action:'checkout',period:'month'})).status,200);
  } finally {paidOnce=false;order=null;session=null;}
  assert.deepEqual({creates,intentCreates},{creates:before.creates+1,intentCreates:before.intentCreates},'only the Pro month reached Stripe');
+ delete process.env.KRAROK_LICENCE_ENABLED;
 });
 
 test('ingress status polling cannot exhaust the independent purchase budget',async()=>{

@@ -719,7 +719,7 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
   const colorSaveTimer = React.useRef<number | undefined>(undefined);
   // The brand's colour on documents is Plus's and Pro's (shared/plans.ts brandDocuments, owner 2026-12-03).
   const pickDocColor = (docColor: string) => {
-    if (freePlan) { triggerAlert(tr("เปลี่ยนสีเอกสารได้เมื่อซื้อขาดหรือใช้ Pro"), tr("ใช้สีของแบรนด์บนใบเสนอราคา ใบแจ้งหนี้ และใบเสร็จ")); return; }
+    if (freePlan) { triggerAlert(tr("เปลี่ยนสีเอกสารได้เมื่อใช้ Pro"), tr("ใช้สีของแบรนด์บนใบเสนอราคา ใบแจ้งหนี้ และใบเสร็จ")); return; }
     const next = { ...issuerProfile, docColor };
     setIssuerProfile(next);
     window.clearTimeout(colorSaveTimer.current);

@@ -4,6 +4,7 @@ import { systemRole } from '../repositories/roles.js';
 import { canViewAdminAnalytics } from '../security/adminAnalyticsAccess.js';
 import { rateLimit } from '../security/rateLimit.js';
 import { requireUser } from '../security/session.js';
+import { proMonthFlatNow } from '../services/proMonthPrice.js';
 import { createMissingPrices, paymentReadiness } from '../services/paymentReadiness.js';
 
 // The admin page's payment check (owner, 2026-10-27): owner only, like the Stripe money view. GET reads Stripe and changes
@@ -20,6 +21,7 @@ export default withGuard(async (req, res) => {
   // Authenticate and verify the owner before initializing Stripe.
   const stripe = getStripe();
   const livemode = configuredStripeLivemode();
-  const created = req.method === 'POST' ? await createMissingPrices(stripe, livemode) : undefined;
-  res.status(200).json({ ...await paymentReadiness(stripe, livemode), ...(created === undefined ? {} : { created }) });
+  const flat = await proMonthFlatNow();
+  const created = req.method === 'POST' ? await createMissingPrices(stripe, livemode, Date.now(), flat) : undefined;
+  res.status(200).json({ ...await paymentReadiness(stripe, livemode, Date.now(), flat), ...(created === undefined ? {} : { created }) });
 });

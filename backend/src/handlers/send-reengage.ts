@@ -12,7 +12,7 @@ import { reengageProfile, rewriteReengage, type RewriteResult } from '../service
 import { todayInBangkok } from '../services/lineReminders.js';
 import { checkLinkedAccountWriteAccess, type LinkedAccountWriteAccess } from '../services/linkedAccountAccess.js';
 import { neverSent, notificationOutcomeCounts, recordChannelOutcome } from '../services/notificationOutcome.js';
-import { assistantOpenFor, salesLocked } from '../services/licence.js';
+import { assistantOpenFor } from '../services/licence.js';
 import { stagingLineAllowed } from '../security/staging.js';
 import { sendWht50ReminderPayload, type Wht50SendOutcome } from './send-wht50-reminder.js';
 
@@ -120,7 +120,7 @@ export function createReengageHandler(deps: ReengageDependencies = defaults): Ha
           used += 2;
           const access = await deps.checkAccess(account.user_id);
           if (!access.allowed) { if (access.status === 503) outcomes.failed += 1; else skipped += 1; continue; }
-          if (deps.open && salesLocked(now)) {
+          if (deps.open) {
             used += 2;
             if (!await deps.open(account.user_id)) { skipped += 1; continue; }
           }

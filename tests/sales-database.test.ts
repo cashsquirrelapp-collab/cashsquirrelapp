@@ -100,3 +100,23 @@ test('no order of another amount, length or plan is accepted; plans already sold
       await insert(`old${index}`, tier, period, months, amount);
   } finally { await db.close(); }
 });
+
+// ฿169 with nothing added (owner, 2027-01-03): database/pro_month_169_2027_01.sql, run by the owner after the release.
+test('a month of Pro is ฿188 until the owner runs the SQL, ฿169 from then, and an order made before is still paid at its own amount', async () => {
+  const db = await database(0);
+  try {
+    const at = async () => Number((await one(db, 'select cashflow_pro_month_amount(now()) a')).a);
+    assert.equal(await at(), 18800);
+    const before = await buy(db, 'old', 'pro', 'month');
+    const sql = await readFile('database/pro_month_169_2027_01.sql', 'utf8');
+    await db.exec(sql); await db.exec(sql); // safe to run twice
+    assert.equal(await at(), 16900);
+    assert.equal((await before.pay()).r, 'paid');
+    await db.exec(`update subscriptions set prepaid_entitled_until=now()-interval '1 day'`);
+    const after = await buy(db, 'new', 'pro', 'month');
+    assert.equal(Number(after.order.amount), 16900);
+    assert.equal((await after.pay()).r, 'paid');
+    await db.exec('set role anon');
+    await assert.rejects(db.query('select cashflow_pro_month_amount(now())'), /permission denied/);
+  } finally { await db.close(); }
+});

@@ -1,5 +1,20 @@
 # krarok.com prepaid Pro — 20 October 2026
 
+## Since 3 January 2027: one price, nothing added
+
+Only a month of Pro is sold: ฿169, by PromptPay QR (no card needed, paid once, never renewed by itself) or by card. The price shown is the price charged.
+
+The database writes the amount of each order, so the change has two owner steps, in this order, after the code is live:
+
+1. Admin page, payment check, press the button that creates missing prices: it makes the ฿169 prices (`…_month_flat169`) for the QR and the card.
+2. Run `database/pro_month_169_2027_01.sql` in Supabase's SQL editor. It ends with one row that says 16900.
+
+`services/proMonthPrice.ts` asks the database which amount it charges. Before step 2 the app sells and shows ฿188 (fee included) exactly as it did; after it, ฿169.
+If step 2 is run first, checkout stays closed until step 1, and the payment check says which price is missing.
+Subscriptions already renewing keep the amount they agreed to.
+
+Switches, all off: `KRAROK_PLUS_ENABLED` (Plus), `KRAROK_LICENCE_ENABLED` (a one-time or yearly web licence, kept for later), `KRAROK_SALES_LOCK` (holds new records for accounts that have not paid). What follows is the original release.
+
 The app sells three one-time purchases by card or PromptPay. It does not save card details or create a recurring subscription for these offers.
 
 | Period | Charged once (THB) | Access | Live Stripe Price |

@@ -30,11 +30,11 @@ test('the home page arrives with its heading, the owner\'s description, what the
 
 test('what the home block says the app does is what the landing says', () => {
   const landing = ['v5/CleanLanding.tsx', 'v7/Story.tsx', 'v7/BigBoard.tsx'].map(file => fs.readFileSync(`frontend/src/features/marketing/${file}`, 'utf8')).join('\n');
-  // The questions were brought up to date on 2026-12-09 (three plans, LINE sign-up, every document's client link).
-  for (const said of ['ใบกำกับภาษี', 'ไม่ต้องใช้บัตร', 'สมัครด้วย LINE, Google, Facebook หรืออีเมล', 'ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และผู้ที่รับงานจากลูกค้าหลายราย',
-    'ใช้เลขากระรอกใน LINE ได้', 'เลขาเตือนส่งงานและเงินเข้าทุกเช้า', 'ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที',
+  // The questions were brought up to date on 2027-01-03 (the website free, LINE and เลขา in Pro, scan to pay).
+  for (const said of ['ใบกำกับภาษี', 'ไม่ต้องใช้บัตร', 'ใช้บนเว็บได้ฟรี', 'สแกน QR พร้อมเพย์จ่ายทีละเดือนได้ ไม่ต้องผูกบัตร', 'ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และผู้ที่รับงานจากลูกค้าหลายราย',
+    'LINE อยู่ในแพ็กเกจ Pro และช่วงทดลอง', 'ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที',
     // the day in the order of the work (owner, 2026-12-22: managing jobs first, money as the end of the same story)
-    'เลขาบันทึกงานและยอดเงิน พร้อมตั้งการแจ้งเตือนกำหนดส่งใน LINE', 'ติดตามงานได้ 4 มุมมอง', 'ข้อมูลตรงกันทุกอุปกรณ์ ใช้ได้ทุกแพ็กเกจ', 'สร้าง QR พร้อมยอดชำระในแชต แล้วส่งต่อให้ลูกค้าได้ทันที', 'เลขาบันทึกยอดที่ได้รับจริงและภาษีหัก ณ ที่จ่ายให้ครบถ้วน', 'ส่งภาพหนังสือรับรอง 50 ทวิในแชต เลขาจัดเก็บไว้กับงานที่เกี่ยวข้อง']) {
+    'เลขาบันทึกงานและยอดเงิน พร้อมตั้งการแจ้งเตือนกำหนดส่งใน LINE', 'ติดตามงานได้ 4 มุมมอง', 'ข้อมูลตรงกันทุกอุปกรณ์ ใช้ได้ทุกแพ็กเกจ', 'สร้าง QR พร้อมยอดชำระในแชต แล้วส่งต่อให้ลูกค้าได้ทันที', 'เลขาบันทึกยอดที่ได้รับจริงและภาษีหัก ณ ที่จ่ายให้ครบถ้วน']) {
     assert.ok(landing.includes(said), `the landing says: ${said}`);
   }
 });

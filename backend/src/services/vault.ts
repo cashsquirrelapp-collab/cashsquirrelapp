@@ -111,8 +111,7 @@ export async function storeVaultFile(scope: VaultScope, user: User, body: Buffer
   const used = rows.reduce((sum, row) => sum + (Number(row.size_bytes) || 0), 0);
   if (space !== undefined && used + body.length > space) {
     // Each plan is told what the next one up gives (owner, 2026-12-03: space, not a number of files).
-    const next = space < PLAN_LIMITS.plus.vaultBytes ? `ซื้อขาดเพื่อเก็บได้ ${spaceLabel(PLAN_LIMITS.plus.vaultBytes)} หรือสมัคร Pro เก็บได้ ${spaceLabel(PLAN_LIMITS.pro.vaultBytes)}`
-      : space < PLAN_LIMITS.pro.vaultBytes ? `สมัคร Pro เพื่อเก็บได้ ${spaceLabel(PLAN_LIMITS.pro.vaultBytes)}` : 'กรุณาลบไฟล์ที่ไม่ใช้ก่อน';
+    const next = space < PLAN_LIMITS.pro.vaultBytes ? `สมัคร Pro เพื่อเก็บได้ ${spaceLabel(PLAN_LIMITS.pro.vaultBytes)}` : 'กรุณาลบไฟล์ที่ไม่ใช้ก่อน';
     throw new HttpError(402, `คลังเอกสารใช้พื้นที่ครบ ${spaceLabel(space)} แล้ว ${next}`, 'vault_free_full');
   }
   if (count >= VAULT_MAX_FILES) throw new HttpError(409, 'คลังเอกสารเต็มแล้ว กรุณาลบไฟล์ที่ไม่ใช้ก่อน');

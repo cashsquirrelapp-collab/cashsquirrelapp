@@ -1,9 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { textOverlapIssues } from './textOverlap';
 
-// The landing's questions (owner, 2026-12-09: "อัปเดตข้อมูลในตรงคำถามที่พบบ่อยด้วย"): the three plans as they are now, with
-// the figures shared/plans.ts gives (no more "Free เก็บไฟล์ได้ 5 ไฟล์" or Pro-only LINE), sign-up with LINE, and every
-// document's client link. Every answer opens without covering any text, on computers and on phones.
+// The landing's questions (owner, 2026-12-09: "อัปเดตข้อมูลในตรงคำถามที่พบบ่อยด้วย"): and since 3 Jan 2570 the free website and Pro,
+// with the figures shared/plans.ts gives, LINE said to be in Pro, paying by scan without a card, and every document's client link. Every answer opens without covering any text, on computers and on phones.
 
 async function open(page: Page, width: number, height: number) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -19,18 +18,20 @@ for (const [label, width, height] of [['computer', 1440, 900], ['phone', 390, 84
   const faq = page.locator('#cl-faq');
   const item = (q: string) => faq.locator('details').filter({ has: page.locator('summary', { hasText: q }) });
   await expect(faq.locator('summary')).toHaveText([
-    'Krarok เหมาะกับใคร?', 'เริ่มใช้งานฟรีได้หรือไม่?', 'Free, Plus และ Pro ต่างกันอย่างไร?', 'ออกใบเสนอราคาได้หรือไม่?', 'เชื่อมต่อ LINE อย่างไร?', 'ยกเลิก Plus หรือ Pro ได้หรือไม่?',
+    'Krarok เหมาะกับใคร?', 'Krarok มีค่าใช้จ่ายหรือไม่?', 'แบบฟรีกับ Pro ต่างกันอย่างไร?', 'ชำระค่า Pro อย่างไร?', 'แบบฟรีแจ้งเตือนได้หรือไม่?', 'ออกใบเสนอราคาได้หรือไม่?', 'เชื่อมต่อ LINE อย่างไร?', 'ยกเลิก Pro ได้หรือไม่?',
   ]);
   for (const summary of await faq.locator('summary').all()) await summary.click();
-  await expect(item('เริ่มใช้งานฟรีได้หรือไม่?')).toContainText('สมัครด้วย LINE, Google, Facebook หรืออีเมล');
-  const plans = item('Free, Plus และ Pro ต่างกันอย่างไร?').locator('.cl-faq-a p');
-  await expect(plans).toContainText('ส่งบิลหรือสลิปให้เลขาอ่าน 10 ใบต่อเดือน ออกเอกสาร 10 ฉบับต่อเดือน พื้นที่เก็บไฟล์ 100 MB');
-  await expect(plans).toContainText('อ่านบิล 50 ใบต่อเดือน พื้นที่ 1 GB');
-  await expect(plans).toContainText('มีผู้ช่วยภาษีและรายงานกำไร พื้นที่ 5 GB');
-  await expect(plans.locator('.cl-faq-line > b')).toHaveText(['Free', 'Plus', 'Pro']); // one line for each plan, its name first
+  await expect(item('Krarok มีค่าใช้จ่ายหรือไม่?')).toContainText('ใช้บนเว็บได้ฟรี สมาชิกใหม่ใช้ Pro ได้ครบทุกอย่าง 7 วันโดยไม่ต้องใช้บัตร');
+  const plans = item('แบบฟรีกับ Pro ต่างกันอย่างไร?').locator('.cl-faq-a p');
+  await expect(plans).toContainText('ออกเอกสารเดือนละ 10 ฉบับ และเชื่อม Google Sheets ไม่รวม LINE และการคุยกับเลขา');
+  await expect(plans).toContainText('จ่ายรายเดือน ฿169');
+  await expect(item('ชำระค่า Pro อย่างไร?')).toContainText('สแกน QR พร้อมเพย์จ่ายทีละเดือนได้ ไม่ต้องผูกบัตร');
+  await expect(item('เชื่อมต่อ LINE อย่างไร?')).toContainText('LINE อยู่ในแพ็กเกจ Pro และช่วงทดลอง');
+  await expect(faq).not.toContainText(/Plus|฿188|฿99|฿69/);
+  await expect(plans.locator('.cl-faq-line > b')).toHaveText(['ฟรี', 'Pro']); // one line for each plan, its name first
   await expect(faq).not.toContainText('5 ไฟล์');
   await expect(item('ออกใบเสนอราคาได้หรือไม่?')).toContainText('ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที');
-  await expect(item('ยกเลิก Plus หรือ Pro ได้หรือไม่?')).toContainText('ปิดการต่ออายุได้ที่หน้าแพ็กเกจ');
+  await expect(item('ยกเลิก Pro ได้หรือไม่?')).toContainText('ปิดการต่ออายุได้ที่หน้าแพ็กเกจ');
   await faq.scrollIntoViewIfNeeded();
   await plans.scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath(`${label}-faq.png`) });

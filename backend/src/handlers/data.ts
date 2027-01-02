@@ -5,6 +5,7 @@ import { validateChanges } from "../../../shared/validation.js";
 import { getSupabaseAdmin } from "../config/supabase.js";
 import { rateLimit } from "../security/rateLimit.js";
 import { hasWebLicence, limitTierForUser, requireAdding, salesLockOn } from "../services/licence.js";
+import { licenceSold } from "../services/prepaidPlans.js";
 import { addsRecords } from "../../../shared/salesSystem.js";
 import { PLAN_LIMITS, type PlanTier } from "../../../shared/plans.js";
 import { STAGING_PRO } from "../security/stagingUnlock.js";
@@ -79,8 +80,9 @@ export default withGuard(
         groupFinanceRequest,
         personalFinanceRequest,
         quotaRequest,
-        // Whether the account has paid once (shared/salesSystem.ts). Unreadable counts as paid: a failure never locks anyone.
-        hasWebLicence(user.id).catch(() => { console.error("data: licence unreadable"); return true; }),
+        // Whether the account has paid once (shared/salesSystem.ts), read only while the lock or ซื้อขาด is switched on.
+        // Unreadable counts as paid: a failure never locks anyone.
+        salesLockOn() || licenceSold() ? hasWebLicence(user.id).catch(() => { console.error("data: licence unreadable"); return true; }) : null,
       ]);
       if (subscription.error) throw subscription.error;
       let finance;
@@ -121,9 +123,8 @@ export default withGuard(
         free_monthly_tokens: freeMonthlyTokens(),
         // Whether Plus is sold (KRAROK_PLUS_ENABLED; on unless switched off).
         plus_on_sale: plusOnSale(),
-        // ซื้อขาด: what the app needs to know who may add records, at any moment it is open (shared/salesSystem.ts salesAccess).
-        web_licence: licence,
-        sales_lock: salesLockOn(),
+        // The lock and ซื้อขาด are off (shared/salesSystem.ts); where they are on, what the app needs to know who may add records.
+        ...(licence === null ? {} : { web_licence: licence, sales_lock: salesLockOn() }),
         ...(quota !== undefined ? { document_quota: quota } : {}),
       };
       if (Buffer.byteLength(JSON.stringify(result)) > 4 * 1024 * 1024)
@@ -157,7 +158,7 @@ export default withGuard(
       )
     )
       throw new HttpError(400, "รูปบัญชีเป็นข้อมูลส่วนตัว");
-    // From 11 Jan 2570 an account that has paid nothing opens, edits and deletes what it has, and adds nothing new.
+    // While the lock holds (off: shared/salesSystem.ts), an account that has paid nothing adds nothing new.
     if (addsRecords(changes)) await requireAdding(user);
     // A Free account may create FREE_DOCUMENT_LIMIT new documents a month (a document row
     // inserted, whatever its type). Slots are taken before the write and given back only if
@@ -175,7 +176,7 @@ export default withGuard(
           402,
           quotaTier === "plus"
             ? `ใช้โควตาออกเอกสารเดือนนี้ครบ ${quotaLimit} ฉบับแล้ว อัปเกรดเป็น Pro เพื่อออกเอกสารได้ไม่จำกัด`
-            : `ใช้โควตาออกเอกสารฟรีของเดือนนี้ครบ ${FREE_DOCUMENT_LIMIT} ฉบับแล้ว ซื้อขาดหรือสมัคร Pro เพื่อออกเอกสารได้ไม่จำกัด`,
+            : `ใช้โควตาออกเอกสารฟรีของเดือนนี้ครบ ${FREE_DOCUMENT_LIMIT} ฉบับแล้ว สมัคร Pro เพื่อออกเอกสารได้ไม่จำกัด`,
           "document_quota_exceeded",
         );
     }

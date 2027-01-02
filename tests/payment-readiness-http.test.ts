@@ -31,7 +31,9 @@ let origin: string;
 let role: 'admin' | 'user' = 'admin';
 let stripeCalls: string[] = [];
 let catalog: Record<string, unknown>[] = [];
-// Stripe products the fake holds: Plus's is made by the button (owner, 2026-11-15).
+// What the database charges for a month of Pro: ฿188, and ฿169 once the owner ran the SQL (services/proMonthPrice.ts).
+let proMonth = 18800;
+// Stripe products the fake holds.
 let products: string[] = [];
 
 const price = (lookup: string, amount: number, recurring: boolean) => ({
@@ -49,6 +51,7 @@ before(async () => {
       if (url.pathname === '/auth/v1/user') return json(user);
       if (url.pathname.endsWith('/rpc/cashflow_session_active') || url.pathname.endsWith('/rpc/cashflow_rate_limit')) return json(true);
       if (url.pathname.endsWith('/cashflow_user_roles')) return json({ role });
+      if (url.pathname.endsWith('/rpc/cashflow_pro_month_amount')) return json(proMonth);
       throw new Error(`Unexpected database read ${url.pathname}`);
     }
     if (url.hostname === 'api.stripe.com') {
@@ -93,6 +96,7 @@ beforeEach(() => {
   role = 'admin';
   stripeCalls = [];
   products = [];
+  proMonth = 18800;
   catalog = [price(prepaidLookup('month'), 159, false), price(recurringLookup('month'), 159, true)];
 });
 
@@ -122,10 +126,15 @@ test('the owner\'s button creates the missing prices, and the answer after it is
   const writes = stripeCalls.filter(call => call.startsWith('POST '));
   const prices = writes.filter(call => call === 'POST /v1/prices');
   assert.equal(body.created, prices.length);
-  // Pro's prices, and Plus's product (once) and its two prices.
-  assert.ok(prices.length >= 4 && writes.every(call => call === 'POST /v1/prices' || call === 'POST /v1/products'), writes.join(', '));
-  assert.equal(writes.filter(call => call === 'POST /v1/products').length, 1);
+  // Pro's month for the card and the QR: today's amount, and ฿169 made beforehand (owner, 2027-01-03). Nothing else is sold.
+  assert.equal(prices.length, 4, writes.join(', '));
+  assert.deepEqual(writes.filter(call => call !== 'POST /v1/prices'), []);
   assert.equal(body.status, 'ready');
+  // Then the owner changes the database: still ready, at ฿169 alone.
+  proMonth = 16900;
+  const after = await (await realFetch(`${origin}/api/admin-payment-readiness`, { headers })).json() as { status: string; prices: { items: { expected: number; state: string }[] } };
+  assert.equal(after.status, 'ready');
+  assert.deepEqual(after.prices.items.map(item => [item.expected, item.state]), [[169, 'ok'], [169, 'ok']]);
 });
 
 test('anyone else, a wrong action or a crafted body: refused before Stripe is touched', async () => {

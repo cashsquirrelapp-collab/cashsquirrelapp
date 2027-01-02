@@ -246,7 +246,7 @@ test('admin inbox boxes: admins only, filters checked before SQL, plan added fro
   assert.deepEqual(rpcCalls[0], { name: 'cashflow_feedback_admin_list', input: { p_actor: adminId, p_box: 'waiting', p_category: 'general', p_page: 0 } });
   assert.deepEqual(inbox.counts, { waiting: 2, replied: 0, resolved: 0 });
   // ownerA pays until 2099; ownerB signed up today, and there is no free trial any more (owner, 2026-10-30: shared/trial.ts)
-  assert.deepEqual(inbox.threads.map((t: any) => [t.id, t.ownerPlan]), [[threadA, 'paid'], [threadB, 'none']]);
+  assert.deepEqual(inbox.threads.map((t: any) => [t.id, t.ownerPlan]), [[threadA, 'paid'], [threadB, 'trial']], 'a new account is in its free week of Pro (2027-01-02)');
   roleAdmin = false;
   assert.equal((await get('?scope=admin&box=waiting', adminId)).status, 403);
 });

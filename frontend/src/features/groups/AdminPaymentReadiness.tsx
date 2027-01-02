@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, CircleAlert, CircleCheck, CircleHelp, CreditCard, QrCode, RefreshCw, Webhook, Server, Tag } from 'lucide-react';
-import { formatBaht, thaiShortDate } from '../../../../shared/proPricing';
+import { PRO_MONTH_FLAT, formatBaht, thaiShortDate } from '../../../../shared/proPricing';
 import type { PaymentReadiness, ReadinessPrice, ReadinessState } from '../../../../shared/paymentReadiness';
 import { SkeletonBlock } from '../../components/ui/AppLoadingSkeleton';
 import { uiSurface } from '../../components/ui/uiStyles';
@@ -52,6 +52,8 @@ function rowsOf(data: PaymentReadiness, copy: Copy, appHost: string): Row[] {
   const today = data.prices.items.filter(item => !item.later);
   const later = data.prices.items.filter(item => item.later);
   const nextDay = later[0] ? dayLabel(later[0].from, copy) : '';
+  // Pro's ฿169 with no fee added (owner, 2027-01-03): made here first, then the owner's SQL starts charging it.
+  const flat = later.some(item => item.tier === 'pro' && item.expected === PRO_MONTH_FLAT.total);
   const rows: Row[] = [
     { key: 'server', icon: Server, title: copy('การรับชำระบนเซิร์ฟเวอร์', 'Payments on the server'), state: data.server.state,
       lines: data.server.state === 'ok' ? [copy('เปิดอยู่', 'On')] : [
@@ -66,11 +68,13 @@ function rowsOf(data: PaymentReadiness, copy: Copy, appHost: string): Row[] {
     { key: 'today', icon: Tag, title: copy('ราคาที่ชำระวันนี้', 'Prices charged today'), state: data.prices.state,
       lines: data.prices.state === 'unknown' ? [permissionLine(data.prices.permission, copy)] : today.map(item => priceLine(item, copy)), fix: uncopyable(today, copy) },
   ];
-  if (data.nextPriceReady !== null) rows.push({ key: 'later', icon: Tag, title: copy(`ราคาตั้งแต่ ${nextDay}`, `Prices from ${nextDay}`),
+  if (data.nextPriceReady !== null) rows.push({ key: 'later', icon: Tag, title: flat ? copy('ราคาใหม่ ไม่บวกค่าธรรมเนียม', 'New price, no fee added') : copy(`ราคาตั้งแต่ ${nextDay}`, `Prices from ${nextDay}`),
     state: data.prices.state === 'unknown' ? 'unknown' : data.nextPriceReady ? 'ok' : 'problem',
     lines: data.prices.state === 'unknown' ? [permissionLine(data.prices.permission, copy)] : [
       ...later.map(item => priceLine(item, copy)),
-      ...(data.nextPriceReady ? [] : [copy(`ต้องมีก่อน ${nextDay} ไม่เช่นนั้นวันนั้นจะรับชำระราคานี้ไม่ได้`, `Needed before ${nextDay}, or this price cannot be paid from that day`)]),
+      ...(flat ? [data.nextPriceReady ? copy('พร้อมแล้ว รัน SQL เปลี่ยนราคาใน Supabase เพื่อเริ่มเก็บราคานี้', 'Ready. Run the price SQL in Supabase to start charging it')
+        : copy('กดสร้างราคาก่อน แล้วจึงรัน SQL เปลี่ยนราคาใน Supabase', 'Create the prices first, then run the price SQL in Supabase')]
+        : data.nextPriceReady ? [] : [copy(`ต้องมีก่อน ${nextDay} ไม่เช่นนั้นวันนั้นจะรับชำระราคานี้ไม่ได้`, `Needed before ${nextDay}, or this price cannot be paid from that day`)]),
     ], fix: data.prices.state === 'unknown' ? undefined : uncopyable(later, copy) });
   rows.push({ key: 'webhook', icon: Webhook, title: copy('Stripe แจ้งผลการชำระกลับมาที่แอป', 'Stripe reports payments to the app'), state: data.webhook.state,
     lines: data.webhook.state === 'unknown' ? [permissionLine(data.webhook.permission, copy)] : [

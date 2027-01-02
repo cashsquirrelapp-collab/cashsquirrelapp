@@ -19,7 +19,7 @@ export async function applyWithDocumentQuota(userId: string, input: unknown[], d
     const claimed = await deps.claim(userId, count, limit);
     if (!claimed) throw new HttpError(402, limit > 10
       ? `สร้างเอกสารครบ ${limit} ฉบับในเดือนนี้แล้ว อัปเกรดเป็น Pro เพื่อสร้างได้ไม่จำกัด`
-      : `สร้างเอกสารฟรีครบ ${limit} ฉบับในเดือนนี้แล้ว ซื้อขาดหรือสมัคร Pro เพื่อสร้างได้ไม่จำกัด`, 'document_quota_exceeded');
+      : `สร้างเอกสารฟรีครบ ${limit} ฉบับในเดือนนี้แล้ว สมัคร Pro เพื่อสร้างได้ไม่จำกัด`, 'document_quota_exceeded');
     slots = claimed;
   }
   let applied: boolean;

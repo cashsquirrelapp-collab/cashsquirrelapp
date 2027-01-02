@@ -51,6 +51,14 @@ const PROMO_PRICES = { net: { month: 159, quarter: 459, halfYear: 849, year: 149
 const REGULAR_PRICES = { net: { month: PRO_REGULAR_MONTHLY, quarter: 459, halfYear: 849, year: 1490 }, total: { month: 188, quarter: 489, halfYear: 895, year: 1562 } } as const;
 export const PRO_PRICE_SCHEDULES = { promo: PROMO_PRICES, regular: REGULAR_PRICES } as const;
 export const PERIOD_MONTHS: Record<ProPeriod, number> = { month: 1, quarter: 3, halfYear: 6, year: 12 };
+/**
+ * Owner, 2027-01-03 ("ไม่บวกค่าธรรมเนียมนะ ... 99 บาทก็คือ99 บาทจริงๆ"): a month of Pro is charged exactly the price shown, ฿169, with no
+ * payment fee on top (about ฿166 is left from a PromptPay QR, ฿151 from a card). The database reserves each order at its own
+ * amount (cashflow_pro_month_amount), which the owner changes by SQL after the ฿169 prices exist in Stripe; until then an
+ * order is still ฿188. So the server asks the database which it is now (services/proMonthPrice.ts) and sells that one, and the
+ * payment window always shows what will really be charged. Renewals already agreed at ฿188 stay as agreed.
+ */
+export const PRO_MONTH_FLAT = { price: PRO_REGULAR_MONTHLY, fee: 0, total: PRO_REGULAR_MONTHLY, months: 1 } as const;
 const instant = (now: Date | number) => (typeof now === 'number' ? now : now.getTime());
 const scheduleAt = (now: Date | number = Date.now()) => (instant(now) < PRO_MONTH_REGULAR_FROM ? PROMO_PRICES : REGULAR_PRICES);
 
@@ -71,7 +79,7 @@ export function proPricing(now: Date | number = Date.now()): Record<ProPeriod, {
  * same amounts (the tiers SQL the owner ran on 2026-11-16).
  */
 export const PRO_SOLD_AT: Record<ProPeriod, readonly number[]> = {
-  month: [159, PROMO_PRICES.total.month, REGULAR_PRICES.total.month, 271],
+  month: [159, PROMO_PRICES.total.month, REGULAR_PRICES.total.month, 271, PRO_MONTH_FLAT.total],
   quarter: [REGULAR_PRICES.total.quarter],
   halfYear: [849, PROMO_PRICES.total.halfYear],
   year: [1490, PROMO_PRICES.total.year],
@@ -152,6 +160,7 @@ export function proPricePartsForCharge(months: number, totalBaht: number, tier: 
   }
   const period = PRO_PERIODS.find(item => PERIOD_MONTHS[item] === months);
   if (!period) return undefined;
+  if (period === 'month' && totalBaht === PRO_MONTH_FLAT.total) return { price: PRO_MONTH_FLAT.price, fee: PRO_MONTH_FLAT.fee, total: totalBaht };
   for (const schedule of [PROMO_PRICES, REGULAR_PRICES]) {
     if (schedule.total[period] === totalBaht) return { price: schedule.net[period], fee: schedule.total[period] - schedule.net[period], total: totalBaht };
   }

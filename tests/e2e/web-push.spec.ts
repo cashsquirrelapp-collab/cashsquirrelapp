@@ -157,7 +157,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
     await expect(all).toHaveAttribute('aria-checked', 'false');
     // A free account: what the paid plans add is listed, with one way to upgrade.
     const paid = page.getByTestId('push-paid');
-    await expect(paid.getByRole('heading', { name: 'เพิ่มได้ในแพ็กเกจ Plus และ Pro' })).toBeVisible();
+    await expect(paid.getByRole('heading', { name: 'เพิ่มได้ในแพ็กเกจ Pro' })).toBeVisible();
     await expect(paid.locator('li')).toHaveCount(3);
     await expect(panel.locator('.push-items li')).toHaveCount(1);
     await expect(paid.getByRole('button', { name: 'ดูแพ็กเกจ' })).toBeVisible();
@@ -222,10 +222,46 @@ test.describe('on an iPhone in Safari', () => {
     await open(page, '/settings', { size: { width: 390, height: 844 }, card: false });
     await page.getByRole('region', { name: 'LINE · การแจ้งเตือน' }).getByRole('button', { name: 'การแจ้งเตือน', exact: true }).click();
     const panel = page.getByTestId('push-panel');
-    await expect(panel.getByTestId('push-ios-steps')).toContainText('เพิ่มไปยังหน้าจอโฮม');
+    await expect(panel.getByTestId('push-install')).toContainText('เพิ่ม Krarok ไปหน้าจอโฮมก่อน');
     await settle(page);
     await clean(page);
+    // One press opens the guide whose arrow points at Safari's own share button (owner, 2027-01-02); ✕ closes it.
+    await panel.getByRole('button', { name: 'เพิ่มไปหน้าจอโฮม' }).click();
+    const guide = page.getByTestId('install-guide');
+    await expect(guide).toHaveAttribute('data-way', 'ios');
+    await expect(guide.getByRole('dialog', { name: 'เพิ่ม Krarok ไปหน้าจอโฮม' }).locator('li')).toHaveCount(2);
+    await expect(guide).toContainText('เพิ่มไปยังหน้าจอโฮม');
     await page.screenshot({ path: 'test-results/push-ios-steps.png', animations: 'disabled' });
+    await guide.getByRole('button', { name: 'ปิดหน้าต่าง' }).click();
+    await expect(guide).toHaveCount(0);
+  });
+});
+
+test.describe('on an iPhone inside LINE', () => {
+  test.use({ userAgent: `${IPHONE} Line/14.20.0` });
+  test('the page says to open Safari first, and its button asks LINE for the real browser', async ({ page }) => {
+    await open(page, '/dashboard', { size: { width: 390, height: 844 }, card: false });
+    await page.getByTestId('install-strip').getByRole('button').first().click();
+    const guide = page.getByTestId('install-guide');
+    await expect(guide.getByRole('dialog', { name: 'เปิดใน Safari ก่อน' })).toBeVisible();
+    await expect(guide.getByRole('link', { name: 'เปิดใน Safari' })).toHaveAttribute('href', /openExternalBrowser=1/);
+  });
+});
+
+test.describe('on an Android phone', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36' });
+  test('one press on the row opens the browser\'s own install question', async ({ page }) => {
+    await open(page, '/dashboard', { size: { width: 390, height: 844 }, card: false });
+    await page.evaluate(() => {
+      const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+        prompt: async () => { document.body.dataset.asked = String(Number(document.body.dataset.asked ?? 0) + 1); return { outcome: 'dismissed' }; },
+        userChoice: Promise.resolve({ outcome: 'dismissed', platform: 'web' }),
+      });
+      window.dispatchEvent(event);
+    });
+    await page.getByTestId('install-strip').getByRole('button').first().click();
+    await expect(page.locator('body')).toHaveAttribute('data-asked', '1');
+    await expect(page.getByTestId('install-guide')).toHaveCount(0);
   });
 });
 

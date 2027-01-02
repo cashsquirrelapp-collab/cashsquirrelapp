@@ -23,11 +23,11 @@ test('Free reads 10 bills a month, Plus 50; past it the answer says what the nex
   const used = (bills: number) => ({ month: '2026-12', bills, excel: 0 });
   assert.equal(fileReadsRefusal('free', used(9), { bills: 1, excel: 0 }), null);
   const full = fileReadsRefusal('free', used(10), { bills: 1, excel: 0 })!;
-  assert.match(full, /ครบ 10 ใบแล้ว อัปเกรดเป็น Plus เพื่อส่งได้ 50 ใบต่อเดือน หรือ Pro ส่งได้ไม่จำกัด/);
+  assert.match(full, /ครบ 10 ใบแล้ว สมัคร Pro เพื่อส่งได้ไม่จำกัด/);
   assert.doesNotMatch(full, /โทเคน/);
   assert.match(fileReadsRefusal('free', used(8), { bills: 3, excel: 0 })!, /ได้อีก 2 ใบ แต่ส่งมา 3 ไฟล์/);
   assert.equal(fileReadsRefusal('plus', used(49), { bills: 1, excel: 0 }), null);
-  assert.match(fileReadsRefusal('plus', used(50), { bills: 1, excel: 0 })!, /อัปเกรดเป็น Pro เพื่อส่งได้ไม่จำกัด/);
+  assert.match(fileReadsRefusal('plus', used(50), { bills: 1, excel: 0 })!, /สมัคร Pro เพื่อส่งได้ไม่จำกัด/);
   // Pro: no number shown, only the fair-use ceiling no real business meets.
   assert.equal(fileReadsRefusal('pro', used(299), { bills: 1, excel: 0 }), null);
   assert.ok(fileReadsRefusal('pro', used(300), { bills: 1, excel: 0 }));
@@ -36,7 +36,7 @@ test('Free reads 10 bills a month, Plus 50; past it the answer says what the nex
 test('Excel files: Free 1, Plus 5, Pro 20 a month', () => {
   const used = (excel: number) => ({ month: '2026-12', bills: 0, excel });
   assert.equal(fileReadsRefusal('free', used(0), { bills: 0, excel: 1 }), null);
-  assert.match(fileReadsRefusal('free', used(1), { bills: 0, excel: 1 })!, /นำเข้าไฟล์ Excel ครบ 1 ไฟล์แล้ว อัปเกรดเป็น Plus เพื่อนำเข้าได้ 5 ไฟล์ต่อเดือน/);
+  assert.match(fileReadsRefusal('free', used(1), { bills: 0, excel: 1 })!, /นำเข้าไฟล์ Excel ครบ 1 ไฟล์แล้ว สมัคร Pro เพื่อนำเข้าได้ 20 ไฟล์ต่อเดือน/);
   assert.equal(fileReadsRefusal('plus', used(4), { bills: 0, excel: 1 }), null);
   assert.equal(fileReadsRefusal('pro', used(19), { bills: 0, excel: 1 }), null);
   assert.ok(fileReadsRefusal('pro', used(20), { bills: 0, excel: 1 }));
@@ -54,7 +54,7 @@ test('two bills or fewer left: said under the answer; Pro never sees a count (ow
   assert.deepEqual(billUsage('pro', { month: '2026-12', bills: 3, excel: 0 }), { used: 3, limit: null });
 });
 
-test('a full month offers Plus and Pro in the chat; a read that breaks on our side gives the bill back', async () => {
+test('a full month offers Pro in the chat; a read that breaks on our side gives the bill back', async () => {
   const { handleMessage } = await import('../backend/src/ai/service.ts');
   const { aiConfig } = await import('../backend/src/ai/config.ts');
   const month = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7);
@@ -72,8 +72,8 @@ test('a full month offers Plus and Pro in the chat; a read that breaks on our si
   const broken = (async () => new Response('{}', { status: 503 })) as unknown as typeof fetch;
   const full = await handleMessage(db(10), { config, fetchImpl: broken }, 'u1', { plan: 'trial', free: true }, { text: 'บิลนี้', attachments: [picture] });
   assert.match(full.text, /ครบ 10 ใบแล้ว/);
-  // Plus and Pro offered right in the chat (owner, 2026-12-04); LINE turns this card into its plan cards.
-  assert.deepEqual(full.cards, [{ kind: 'upgrade', what: 'bills', tiers: ['plus', 'pro'] }]);
+  // Pro offered right in the chat (owner, 2026-12-04; Plus is not sold since 2 Jan 2570); LINE turns this card into its plan cards.
+  assert.deepEqual(full.cards, [{ kind: 'upgrade', what: 'bills', tiers: ['pro'] }]);
   assert.equal(saves.length, 0);
   await assert.rejects(() => handleMessage(db(4), { config, fetchImpl: broken }, 'u1', { plan: 'trial', free: true }, { text: 'บิลนี้', attachments: [picture] }));
   assert.deepEqual(saves, [{ bills: 5 }, { bills: 4 }]);
@@ -99,14 +99,14 @@ test('a PDF counts a bill per page, and each plan reads only so many pages of on
   const files = [{ name: 'bill.jpg', mimeType: 'image/jpeg', data: 'AAAA' }, { name: 'statement.pdf', mimeType: 'application/pdf', data: pdf(4) }, { name: 'sheet.csv', mimeType: 'text/plain', data: 'YQ==' }];
   assert.deepEqual(countTurnFiles(files), { bills: 5, excel: 1, longestPdf: { name: 'statement.pdf', pages: 4 } });
   assert.equal(pdfPagesRefusal('free', { name: 'a.pdf', pages: 5 }), null);
-  assert.match(pdfPagesRefusal('free', { name: 'a.pdf', pages: 6 })!, /มี 6 หน้า.*ไม่เกิน 5 หน้า.*Plus อ่านได้ไฟล์ละ 10 หน้า หรือ Pro 20 หน้า/);
+  assert.match(pdfPagesRefusal('free', { name: 'a.pdf', pages: 6 })!, /มี 6 หน้า.*ไม่เกิน 5 หน้า.*สมัคร Pro อ่านได้ไฟล์ละ 20 หน้า/);
   assert.match(pdfPagesRefusal('plus', { name: 'a.pdf', pages: 11 })!, /ไม่เกิน 10 หน้า.*Pro อ่านได้ไฟล์ละ 20 หน้า/);
   assert.equal(pdfPagesRefusal('pro', { name: 'a.pdf', pages: 20 }), null);
   assert.match(pdfPagesRefusal('pro', { name: 'a.pdf', pages: 21 })!, /แบ่งไฟล์/);
   assert.equal(pdfPagesRefusal('pro', null), null);
 });
 
-test('in the chat: a long PDF is refused with Plus and Pro offered and nothing counted; pages count toward the month', async () => {
+test('in the chat: a long PDF is refused with Pro offered and nothing counted; pages count toward the month', async () => {
   const { handleMessage } = await import('../backend/src/ai/service.ts');
   const { aiConfig } = await import('../backend/src/ai/config.ts');
   const month = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7);
@@ -123,7 +123,7 @@ test('in the chat: a long PDF is refused with Plus and Pro offered and nothing c
   const broken = (async () => new Response('{}', { status: 503 })) as unknown as typeof fetch;
   const long = await handleMessage(db(0), { config, fetchImpl: broken }, 'u1', { plan: 'trial', free: true }, { text: 'สรุปไฟล์นี้', attachments: [{ name: 'report.pdf', mimeType: 'application/pdf', data: pdf(30) }] });
   assert.match(long.text, /มี 30 หน้า/);
-  assert.deepEqual(long.cards, [{ kind: 'upgrade', what: 'bills', tiers: ['plus', 'pro'] }]);
+  assert.deepEqual(long.cards, [{ kind: 'upgrade', what: 'bills', tiers: ['pro'] }]);
   assert.equal(saves.length, 0);
   // 4 pages with 8 bills already this month: past Free's 10.
   const over = await handleMessage(db(8), { config, fetchImpl: broken }, 'u1', { plan: 'trial', free: true }, { text: 'บิล', attachments: [{ name: 'b.pdf', mimeType: 'application/pdf', data: pdf(4) }] });

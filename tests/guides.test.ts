@@ -62,10 +62,10 @@ test('the app\'s own limits and the pricing example are right', () => {
   assert.ok(all.some(text => text.includes(`${FREE_DOCUMENT_LIMIT} ฉบับต่อเดือน`)), 'the free document limit');
   assert.equal(PLAN_LIMITS.free.documentsPerMonth, FREE_DOCUMENT_LIMIT);
   assert.deepEqual([PLAN_LIMITS.plus.documentsPerMonth, PLAN_LIMITS.pro.documentsPerMonth], [null, null]);
-  assert.ok(all.some(text => text.includes('แพ็กเกจ Plus และ Pro ไม่จำกัด')), 'documents without a limit');
-  const space = { free: spaceLabel(PLAN_LIMITS.free.vaultBytes), plus: spaceLabel(PLAN_LIMITS.plus.vaultBytes), pro: spaceLabel(PLAN_LIMITS.pro.vaultBytes) };
-  assert.ok(all.some(text => text.includes(`แพ็กเกจฟรี ${space.free} Plus ${space.plus} Pro ${space.pro}`)), 'the room in the vault');
-  assert.ok(all.some(text => text.includes(`แพ็กเกจฟรีเก็บได้ ${space.free}`)), 'the free room in the vault');
+  assert.ok(all.some(text => text.includes('ฉบับต่อเดือน Pro ไม่จำกัด')), 'documents without a limit');
+  const space = { free: spaceLabel(PLAN_LIMITS.free.vaultBytes), pro: spaceLabel(PLAN_LIMITS.pro.vaultBytes) };
+  assert.ok(all.some(text => text.includes(`แบบฟรี ${space.free} Pro ${space.pro}`)), 'the room in the vault');
+  assert.ok(all.some(text => text.includes(`แบบฟรีเก็บได้ ${space.free}`)), 'the free room in the vault');
   assert.ok(!all.some(text => /\d+ ไฟล์/.test(text)), 'the vault is counted by its size, not by files');
   assert.ok(all.some(text => text.includes('7,000 ÷ (1 − 0.30) = 10,000')));
   assert.equal(Math.round(7000 / (1 - 0.3)), 10000);
@@ -73,15 +73,13 @@ test('the app\'s own limits and the pricing example are right', () => {
 });
 
 test('what each plan gives is what the plans say today; no vendor names, no free trial', () => {
-  // เลขา works on every plan, in the app and in LINE; the morning reminders and the 50 ทวิ follow-up are Plus's and Pro's.
+  // The website is free; LINE, เลขา, the morning reminders and the 50 ทวิ follow-up are Pro's (owner, 2027-01-03; Plus is not sold).
   assert.deepEqual([PLAN_LIMITS.free.dailyReminders, PLAN_LIMITS.plus.dailyReminders, PLAN_LIMITS.pro.dailyReminders], [false, true, true]);
   assert.deepEqual([PLAN_LIMITS.free.proReminders, PLAN_LIMITS.plus.proReminders, PLAN_LIMITS.pro.proReminders], [false, true, true]);
   for (const text of all) {
-    if (/ทุกเช้า|ทุกต้นเดือน/.test(text)) assert.match(text, /สมาชิก Plus และ Pro/, text);
-    // LINE sends reminders by itself to Plus and Pro only; the ones a person sets (ตั้งเตือน) are every plan's.
-    if (/LINE/.test(text) && /เตือน|แจ้ง(?!หนี้)/.test(text) && !/ตั้งเตือน/.test(text)) assert.match(text, /Plus และ Pro/, text);
-    // Nothing in the guides is Pro's alone: a sentence naming Pro names Plus beside it.
-    if (/Pro/.test(text)) assert.match(text, /Plus/, text);
+    if (/ทุกเช้า|ทุกต้นเดือน/.test(text)) assert.match(text, /สมาชิก Pro/, text);
+    if (/LINE/.test(text) && /เตือน|แจ้ง(?!หนี้)/.test(text) && !/ตั้งเตือน/.test(text)) assert.match(text, /Pro/, text);
+    assert.doesNotMatch(text, /Plus|ซื้อขาด/, text);
     assert.doesNotMatch(text, /Gemini|Claude|Anthropic|OpenAI|Supabase|Cloudflare|Stripe|Vercel|ทดลองฟรี|ทดลองใช้ฟรี|\bAI\b/i, text);
   }
 });

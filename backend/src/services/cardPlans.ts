@@ -8,9 +8,10 @@ import { orderTier, planPriceAt, plusProductId, prepaidMetadata, type PrepaidOrd
 /** Each plan's Stripe product: Pro's (as ever) and Plus's own (prepaidPlans.PLUS_PRODUCT_ID). */
 export const recurringProductId = (tier: PaidTier = 'pro') => (tier === 'plus' ? plusProductId() : process.env.KRAROK_PRO_PRODUCT_ID || 'prod_VTbexQEI6jrH8r');
 export const RECURRING_OFFER = 'krarok_card_20261021';
-/** The lookup key of the recurring price sold at that time: the regular monthly price (from 1 Dec 2569) has its own, and Plus its own. */
-export const recurringLookup = (period: ProPeriod, now: Date | number = Date.now(), tier: PaidTier = 'pro') =>
+/** The lookup key of the recurring price sold at that time: the regular monthly price (from 1 Dec 2569) has its own, the ฿169 flat month too, and Plus its own. */
+export const recurringLookup = (period: ProPeriod, now: Date | number = Date.now(), tier: PaidTier = 'pro', flat = false) =>
   (tier === 'plus' ? `${RECURRING_OFFER}_plus_${period}`
+    : flat && period === 'month' ? `${RECURRING_OFFER}_${period}_flat169`
     : period === 'month' && +now >= PRO_MONTH_REGULAR_FROM ? `${RECURRING_OFFER}_${period}_20261201` : `${RECURRING_OFFER}_${period}`);
 export const isAutoOrder = (order: PrepaidOrder) => order.request?.metadata?.auto_renew === 'true';
 /** The plan and period of an order that can renew. ซื้อขาด is paid once and has neither. */
@@ -18,8 +19,8 @@ function renewablePlan(order: PrepaidOrder): { tier: PaidTier; period: ProPeriod
   const tier = orderTier(order);
   return tier === LICENCE_TIER || order.period === LICENCE_PERIOD ? null : { tier, period: order.period };
 }
-export function validRecurringPrice(price: Stripe.Price, period: ProPeriod, livemode: boolean, now: Date | number = Date.now(), tier: PaidTier = 'pro'): boolean {
-  const plan = planPriceAt(tier, period, now);
+export function validRecurringPrice(price: Stripe.Price, period: ProPeriod, livemode: boolean, now: Date | number = Date.now(), tier: PaidTier = 'pro', flat = false): boolean {
+  const plan = planPriceAt(tier, period, now, flat);
   if (!plan) return false;
   return price.active && price.livemode === livemode && price.currency === 'thb'
     && price.unit_amount === plan.total * 100 && price.type === 'recurring'
@@ -27,7 +28,7 @@ export function validRecurringPrice(price: Stripe.Price, period: ProPeriod, live
     && ((price.recurring?.interval === 'month' && price.recurring.interval_count === plan.months)
       || (plan.months === 12 && price.recurring?.interval === 'year' && price.recurring.interval_count === 1))
     && price.recurring.usage_type === 'licensed' && price.recurring.trial_period_days == null
-    && price.lookup_key === recurringLookup(period, now, tier)
+    && price.lookup_key === recurringLookup(period, now, tier, flat)
     && (typeof price.product === 'string' ? price.product : price.product.id) === recurringProductId(tier);
 }
 /**
@@ -123,7 +124,7 @@ export function customCardCheckout(order: PrepaidOrder, base: Stripe.Checkout.Se
     auto_renew: String(options.autoRenew), save_card: String(options.saveCard),
     consent_version: CARD_CONSENT_VERSION, consent_at: new Date().toISOString(),
     ...(options.saveCard ? { save_disclosure_version: CARD_SAVE_DISCLOSURE_VERSION, save_disclosure_text: CARD_SAVE_DISCLOSURE } : {}),
-    ...(options.autoRenew && renewable ? { consent_text: renewalConsentText(renewable.period, now, renewable.tier) } : {}),
+    ...(options.autoRenew && renewable ? { consent_text: renewalConsentText(renewable.period, now, renewable.tier, order.amount / 100) } : {}),
     // The promotion's monthly renewal steps up to the regular price on 1 Dec 2569; the order keeps what was agreed.
     ...(options.autoRenew && orderTier(order) === 'pro' && order.period === 'month' && order.amount === PRO_MONTH_RENEWAL_STEP.fromTotal * 100 && proMonthPromoRunning(now)
       ? { renewal_step_from: PRO_MONTH_RENEWAL_STEP.fromDay, renewal_step_amount: String(PRO_MONTH_RENEWAL_STEP.total * 100) } : {}) };

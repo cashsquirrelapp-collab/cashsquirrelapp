@@ -124,7 +124,7 @@ for (const [width, height] of SIZES) {
     await expect(part.getByRole('heading', { level: 2 })).toHaveText(wide ? /ใบเสนอราคาถึงใบเสร็จ\s*จัดทำได้ในประโยคเดียว/ : /ใบเสนอราคาถึงใบเสร็จ\s*สั่งงานผ่าน LINE ได้ทันที/);
     await expect(part).toContainText(wide ? 'แจ้งเลขาใน LINE หรือกรอกข้อมูลบนคอมพิวเตอร์' : 'แจ้งเลขาเพียงประโยคเดียว');
     // never more than a plan gives: Free's own number of documents a month is said
-    await expect(part.locator('.v8-docs-plan')).toHaveText('แพ็กเกจ Free ออกเอกสารได้ 10 ฉบับต่อเดือน');
+    await expect(part.locator('.v8-docs-plan')).toHaveText('แบบฟรีออกเอกสารได้เดือนละ 10 ฉบับ Pro ไม่จำกัด');
     // Krarok makes the papers; it never chases the client
     await expect(part).not.toContainText('ทวง');
     await bring(page, '#cl-docs');

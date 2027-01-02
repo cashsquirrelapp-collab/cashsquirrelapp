@@ -72,11 +72,11 @@ test('analysis on Free: a short light answer, never the smart model, and the pla
   const ask = () => handleMessage(store, { config: smartConfig, now: NOW, fetchImpl }, A, FREE as any, { text: 'ช่วยวิเคราะห์แนวโน้มรายได้และกำไรของธุรกิจผมทั้งปี', channel: 'app' });
   const first = await ask();
   assert.match(first.text, /รายได้ปีนี้ 120,000 บาท/);
-  assert.match(first.text, /ใช้ได้ในแพ็กเกจ Plus และ Pro/);
+  assert.match(first.text, /ใช้ได้ในแพ็กเกจ Pro/);
   assert.ok(urls.length > 0 && urls.every(url => !/anthropic/.test(url)));
   assert.match(systems[0], /at most 6 lines/);
   const second = await ask();
-  assert.doesNotMatch(second.text, /แพ็กเกจ Plus และ Pro/, 'once a day');
+  assert.doesNotMatch(second.text, /แพ็กเกจ Pro/, 'once a day');
   // An account's first week (owner, 2026-12-27): the same answer, with no word of the plans, and the day's line not used up.
   notes = 0;
   const fresh = await handleMessage(store, { config: smartConfig, now: NOW, fetchImpl }, A, { ...(FREE as any), fresh: true }, { text: 'ช่วยวิเคราะห์แนวโน้มรายได้และกำไรของธุรกิจผมทั้งปี', channel: 'app' });

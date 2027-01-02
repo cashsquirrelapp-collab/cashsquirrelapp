@@ -3,14 +3,14 @@
 // shows (inspectPaymentMethods), the prices under each lookup key (planReprice with checkout's own price checks), and the
 // webhook that turns a paid order into Pro. Reading changes nothing; creating the missing prices is the owner's button.
 import type Stripe from 'stripe';
-import { PRO_MONTH_REGULAR_FROM, PRO_PERIODS_PRICED } from '../../../shared/proPricing.js';
+import { PRO_MONTH_FLAT, PRO_MONTH_REGULAR_FROM, PRO_PERIODS_PRICED } from '../../../shared/proPricing.js';
 import type { PaymentReadiness, ReadinessPrice, ReadinessState } from '../../../shared/paymentReadiness.js';
 import { trustedOrigins } from '../config/env.js';
 import { HttpError } from '../http/guard.js';
 import { inspectPaymentMethods, prepaidEnabled } from './prepaidBilling.js';
 import { LICENCE_TIER, LOCK_FROM } from '../../../shared/salesSystem.js';
-import { planLicencePrices, planPlusPrices, planReprice, priceMomentsFrom, type PlannedPrice, type PriceReader } from './stripeCatalog.js';
-import { licenceProductId, plusOnSale, plusProductId, type OrderTier } from './prepaidPlans.js';
+import { planFlatMonth, planLicencePrices, planPlusPrices, planReprice, priceMomentsFrom, type PlannedPrice, type PriceReader } from './stripeCatalog.js';
+import { licenceProductId, licenceSold, plusOnSale, plusProductId, type OrderTier } from './prepaidPlans.js';
 import { STRIPE_PAYMENT_EVENTS, STRIPE_WEBHOOK_EVENTS } from './stripeWebhookEvents.js';
 
 type StripeReader = Pick<Stripe, 'prices' | 'paymentMethodConfigurations' | 'webhookEndpoints'>;
@@ -25,19 +25,22 @@ async function attempt<T>(read: () => Promise<T>, permission: string): Promise<{
   catch (error) { return permissionDenied(error) ? { permission } : {}; }
 }
 
-/** The day the next price starts being charged: ซื้อขาด's regular price on 11 Jan 2570 (and, before, Pro's on 1 Dec 2569). */
-const nextPriceFrom = (now: number) => (now < PRO_MONTH_REGULAR_FROM ? PRO_MONTH_REGULAR_FROM : now < LOCK_FROM ? LOCK_FROM : null);
-/** Everything on sale: Pro's month, ซื้อขาด, and Plus only where it is switched on. */
-const planAll = async (stripe: PriceReader, livemode: boolean, now: number): Promise<PlannedPrice[]> => [
-  ...await planReprice(stripe, livemode, priceMomentsFrom(now), PRO_PERIODS_PRICED),
-  ...await planLicencePrices(stripe, livemode, now),
+/** Whether a price not charged yet is planned: Pro's ฿169 flat month until the database reserves it (proMonthPrice.ts). */
+const nextPricePlanned = (now: number, flat: boolean) => !flat || (licenceSold() && now < LOCK_FROM);
+/** Everything on sale: Pro's month (`flat`: at ฿169 already; else ฿188 and, to make beforehand, ฿169), and ซื้อขาด and Plus
+ *  only where they are switched on. */
+const planAll = async (stripe: PriceReader, livemode: boolean, now: number, flat: boolean): Promise<PlannedPrice[]> => [
+  ...(flat ? [] : await planReprice(stripe, livemode, priceMomentsFrom(now), PRO_PERIODS_PRICED)),
+  ...(now >= PRO_MONTH_REGULAR_FROM ? await planFlatMonth(stripe, livemode, now) : []),
+  ...(licenceSold() ? await planLicencePrices(stripe, livemode, now) : []),
   ...(plusOnSale() ? await planPlusPrices(stripe, livemode, now) : []),
 ];
 
-const priceItem = (row: PlannedPrice, now: number): ReadinessPrice => ({
+const isFlat = (row: PlannedPrice) => row.tier === 'pro' && row.newAmount === PRO_MONTH_FLAT.total;
+const priceItem = (row: PlannedPrice, now: number, flat: boolean): ReadinessPrice => ({
   // Today's prices are planned at today's moment (or the promotion's last one); a price of a later day is sold later.
   kind: row.kind, tier: row.tier, period: row.period, from: row.from,
-  later: row.tier === LICENCE_TIER ? now < LOCK_FROM && row.at >= LOCK_FROM : now < PRO_MONTH_REGULAR_FROM && row.at >= PRO_MONTH_REGULAR_FROM, expected: row.newAmount, current: row.currentAmount,
+  later: row.tier === LICENCE_TIER ? now < LOCK_FROM && row.at >= LOCK_FROM : isFlat(row) ? !flat : now < PRO_MONTH_REGULAR_FROM && row.at >= PRO_MONTH_REGULAR_FROM, expected: row.newAmount, current: row.currentAmount,
   state: row.action === 'ok' ? 'ok' : row.currentAmount === null ? 'missing' : 'wrong',
   creatable: row.action === 'create' && Boolean(row.params),
 });
@@ -56,12 +59,12 @@ function webhookCheck(endpoints: Stripe.WebhookEndpoint[], livemode: boolean): P
   return { state: enabled.length && STRIPE_PAYMENT_EVENTS.every(sends) ? 'ok' : 'problem', missingEvents, otherHosts };
 }
 
-export async function paymentReadiness(stripe: StripeReader, livemode: boolean, now = Date.now()): Promise<PaymentReadiness> {
+export async function paymentReadiness(stripe: StripeReader, livemode: boolean, now = Date.now(), flat = false): Promise<PaymentReadiness> {
   const publishableKey = (process.env.STRIPE_PUBLISHABLE_KEY || '').startsWith(livemode ? 'pk_live_' : 'pk_test_');
   const server = { state: (prepaidEnabled() && publishableKey ? 'ok' : 'problem') as ReadinessState, prepaid: prepaidEnabled(), publishableKey };
   const [configurations, plan, endpoints] = await Promise.all([
     attempt(() => stripe.paymentMethodConfigurations.list({ limit: 100 }).then(list => list.data), 'Payment Method Configurations: Read'),
-    attempt(() => planAll(stripe, livemode, now), 'Prices: Read'),
+    attempt(() => planAll(stripe, livemode, now, flat), 'Prices: Read'),
     attempt(() => stripe.webhookEndpoints.list({ limit: 100 }).then(list => list.data), 'Webhook Endpoints: Read'),
   ]);
 
@@ -70,7 +73,7 @@ export async function paymentReadiness(stripe: StripeReader, livemode: boolean, 
     ? { state: found.usable && !found.extra.length ? 'ok' : 'problem', card: found.card, promptpay: found.promptpay, extra: found.extra }
     : { state: 'unknown', card: false, promptpay: false, extra: [], ...(configurations.permission ? { permission: configurations.permission } : {}) };
 
-  const items = (plan.value || []).map(row => priceItem(row, now));
+  const items = (plan.value || []).map(row => priceItem(row, now, flat));
   const today = items.filter(item => !item.later);
   const prices: PaymentReadiness['prices'] = plan.value
     ? { state: today.length && today.every(item => item.state === 'ok') ? 'ok' : 'problem', items }
@@ -85,7 +88,7 @@ export async function paymentReadiness(stripe: StripeReader, livemode: boolean, 
   return {
     livemode, checkedAt: new Date(now).toISOString(),
     status: parts.includes('problem') ? 'blocked' : parts.includes('unknown') ? 'unknown' : 'ready',
-    nextPriceReady: nextPriceFrom(now) === null ? null : plan.value ? later.length > 0 && later.every(item => item.state === 'ok') : false,
+    nextPriceReady: !nextPricePlanned(now, flat) ? null : plan.value ? later.length > 0 && later.every(item => item.state === 'ok') : false,
     server, methods, prices, webhook,
     creatable: items.filter(item => item.creatable).length,
   };
@@ -96,8 +99,8 @@ export async function paymentReadiness(stripe: StripeReader, livemode: boolean, 
  * 1 Dec's (each copied from a price of the same kind, its lookup key moved over; existing subscriptions keep theirs).
  * Nothing else in Stripe changes. The same request repeated creates nothing twice (idempotency key per price).
  */
-export async function createMissingPrices(stripe: Pick<Stripe, 'prices'> & Partial<Pick<Stripe, 'products'>>, livemode: boolean, now = Date.now()): Promise<number> {
-  const plan = await planAll(stripe, livemode, now);
+export async function createMissingPrices(stripe: Pick<Stripe, 'prices'> & Partial<Pick<Stripe, 'products'>>, livemode: boolean, now = Date.now(), flat = false): Promise<number> {
+  const plan = await planAll(stripe, livemode, now, flat);
   let created = 0;
   // ซื้อขาด's product (and Plus's, where it is on sale), with its fixed id, made just before its first price; Pro's prices
   // come first in the plan, so a problem there never stops them (2026-11-16: the 1 Dec prices waited on a Products permission).

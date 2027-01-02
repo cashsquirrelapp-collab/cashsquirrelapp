@@ -79,7 +79,7 @@ test('LINE: the time is saved where the app keeps it, turned on, and said back a
     ['เตือนส่งงานตอน 07:00', 'เตือนส่งงานตอน 08:00', 'เตือนส่งงานตอน 12:00', 'เตือนส่งงานตอน 17:00', 'เตือนส่งงานตอน 19:00', 'เตือนส่งงานตอน 21:00']);
 
   // A plan without the daily reminders is told so, honestly.
-  assert.match(text(await handleDeliveryTimeText({ user_id: 'u3' }, 'เตือนส่งงานตอนบ่ายสาม', { ...deps, allowed: async () => false })), /ใช้ได้ในแพ็กเกจ Plus และ Pro ครับ$/);
+  assert.match(text(await handleDeliveryTimeText({ user_id: 'u3' }, 'เตือนส่งงานตอนบ่ายสาม', { ...deps, allowed: async () => false })), /อยู่ในแพ็กเกจ Pro ครับ$/);
   // A failed save says so; a message about something else is not answered here.
   assert.match(text(await handleDeliveryTimeText(user, 'เตือนส่งงานตอนบ่ายสาม', { ...deps, save: async () => { throw new Error('down'); } })), /^ตั้งเวลาไม่สำเร็จครับ/);
   assert.equal(await handleDeliveryTimeText(user, 'ค่ากาแฟ 60', deps), null);

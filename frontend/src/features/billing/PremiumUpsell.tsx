@@ -2,7 +2,6 @@ import React from 'react';
 import { Mascot } from '../../components/mascot/Mascot';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { tr } from '../../i18n/tr';
-import { formatBaht, proPriceDetails } from '../../../../shared/proPricing';
 
 interface PremiumUpsellProps {
   feature: string;
@@ -33,10 +32,9 @@ export const PremiumUpsell: React.FC<PremiumUpsellProps> = ({ feature, descripti
       >
         {manageSubscription ? t('plans.renewCta') : tr('สมัคร Pro')}
       </button>
-      {/* Today's price, as the plans page and the card dialog charge it (2026-11-16: the ฿199-then-฿249 offer it showed has
-          long ended). */}
+      {/* The amount is on the plans page the button opens (owner, 2027-01-03: pay by scanning, no card). */}
       {!manageSubscription && <p className="mt-2 max-w-sm text-[10px] leading-relaxed text-brand-muted">
-        {tr('{0} ต่อเดือน รวมค่าธรรมเนียมชำระเงิน ปิดการต่ออายุได้ทุกเมื่อ', formatBaht(proPriceDetails('month').total))}
+        {tr('สแกนจ่ายทีละเดือนได้ ไม่ต้องผูกบัตร')}
       </p>}
     </div>
   );

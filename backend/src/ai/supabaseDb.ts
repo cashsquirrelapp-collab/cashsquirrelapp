@@ -32,7 +32,7 @@ import type { AssistantDb, PlanInfo, StoredProposal } from './service.js';
 import { MEMORY_LIMIT, type MemoryRow } from './memory.js';
 import { claimDocumentSlots, releaseDocumentSlots } from '../services/documentQuota.js';
 import { limitTierForUser, requireAddingId, salesLocked } from '../services/licence.js';
-import { addsRecords } from '../../../shared/salesSystem.js';
+import { addsRecords, keepsLine } from '../../../shared/salesSystem.js';
 import { proTokenLimits } from '../services/proTokens.js';
 import { applyWithDocumentQuota } from './documentQuota.js';
 import { ensureDocumentClientLink } from '../services/documentClientLink.js';
@@ -92,9 +92,9 @@ export async function assistantPlan(user: User, now = Date.now()): Promise<PlanI
   // The week of Pro (owner, 2027-01-02: "ทดลอง Pro เต็มๆ ฟรี 1 อาทิตย์") has Pro's whole allowance, in the trial's own bucket.
   if (trial && Date.parse(user.created_at) >= WEEK_TRIAL_FROM) return { plan: 'trial', tokens: PLAN_LIMITS.pro.tokens!, bucket: 'trial', week: true, ...(grants ? { grants } : {}) };
   if (trial) return { plan: 'trial', ...(grants ? { grants } : {}) };
-  // From 11 Jan 2570 LINE and เลขา are Pro's alone (shared/salesSystem.ts): an account without it, with ซื้อขาด or not, has
-  // only what the owner gave it by hand.
-  if (salesLocked(now)) return grantedOnly(grants);
+  // LINE and เลขา are Pro's for accounts made from 3 Jan 2570 (shared/salesSystem.ts): after the week such an account has only
+  // what the owner gave it by hand. Accounts made before go on below as they were.
+  if (salesLocked(now) || !keepsLine(user.created_at)) return grantedOnly(grants);
   // Pro has ended (owner, 2026-10-28): the tokens left from its last paid month stay usable for เลขา until they run out;
   // every other Pro feature has already stopped (hasProAccess). Only after a paid period (an end date that has passed),
   // never for a removed or revoked admin grant, nor a subscription whose first payment never went through.

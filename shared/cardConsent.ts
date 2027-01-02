@@ -1,4 +1,4 @@
-import { PLUS_PRICES, PRO_MONTH_PROMO_LAST_DAY, PRO_MONTH_RENEWAL_STEP, plusPriceParts, proMonthPromoRunning, proPriceParts, proPricing, thaiShortDate, type ProPeriod } from './proPricing';
+import { PLUS_PRICES, PRO_MONTH_PROMO_LAST_DAY, PRO_MONTH_RENEWAL_STEP, plusPriceParts, proMonthPromoRunning, proPriceParts, proPricePartsForCharge, proPricing, thaiShortDate, type ProPeriod } from './proPricing';
 import type { PaidTier } from './plans';
 
 // v2 (owner, 2026-10-21): the consent sentence below. v3 (owner, 2026-10-24, "แก้ข้อยินยอม"): a monthly subscription
@@ -24,8 +24,9 @@ export function renewalConsentLabel(period: ProPeriod, now: Date | number = Date
   const every = months === 12 ? 'ทุกปี' : months === 1 ? 'ทุกเดือน' : `ทุก ${months} เดือน`;
   return `ยินยอมให้ต่ออายุ ${tier === 'plus' ? 'Plus' : 'Pro'} และตัดเงินอัตโนมัติ${every}ตามราคาที่กำหนด จนกว่าจะยกเลิก`;
 }
-/** What each checkout keeps as its consent: the sentence the person ticked, and the amounts shown with it. */
-export function renewalConsentText(period: ProPeriod, now: Date | number = Date.now(), tier: PaidTier = 'pro'): string {
+/** What each checkout keeps as its consent: the sentence the person ticked, and the amounts shown with it. `charged`: the order's
+ *  own amount (a month of Pro is ฿169 flat or, until the owner's price change, ฿188). */
+export function renewalConsentText(period: ProPeriod, now: Date | number = Date.now(), tier: PaidTier = 'pro', amount?: number): string {
   const baht = (value: number) => `฿${value.toLocaleString('th-TH')}`;
   const cadenceOf = (months: number) => (months === 12 ? 'ปี' : months === 1 ? 'เดือน' : `${months} เดือน`);
   if (tier === 'plus') {
@@ -35,8 +36,8 @@ export function renewalConsentText(period: ProPeriod, now: Date | number = Date.
   }
   const plan = proPricing(now)[period];
   const cadence = cadenceOf(plan.months);
-  const parts = proPriceParts(period, now);
-  const charged = (total: number, price: number, fee: number) => `${baht(total)}/${cadence} (ราคา ${baht(price)} + ค่าธรรมเนียมชำระเงิน ${baht(fee)})`;
+  const parts = (amount === undefined ? undefined : proPricePartsForCharge(plan.months, amount)) ?? proPriceParts(period, now);
+  const charged = (total: number, price: number, fee: number) => `${baht(total)}/${cadence}${fee ? ` (ราคา ${baht(price)} + ค่าธรรมเนียมชำระเงิน ${baht(fee)})` : ''}`;
   const step = PRO_MONTH_RENEWAL_STEP;
   const steps = period === 'month' && proMonthPromoRunning(now)
     ? `${charged(parts.total, parts.price, parts.fee)} ถึงวันที่ ${thaiShortDate(PRO_MONTH_PROMO_LAST_DAY)} จากนั้น ${charged(step.total, step.price, step.fee)}`

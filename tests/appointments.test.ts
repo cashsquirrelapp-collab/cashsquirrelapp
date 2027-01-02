@@ -136,7 +136,7 @@ test('the calendar is never limited: without LINE or past the month\'s count an 
   const full = fixture({ tier: 'free', jobs: timedJobs, appointments });
   const over = result(await full.run('propose_add_appointment', { title: 'x', date: '2026-12-15', start: '14:00', remind_before_minutes: 30 }));
   assert.equal(over.ok, true, 'still saved');
-  assert.equal(full.saved[0].changes.find(change => change.label === 'เตือนใน LINE')?.value, 'ไม่เตือน (บัญชีฟรีเตือนได้เดือนละ 5 ครั้ง เดือนนี้ครบแล้ว)');
+  assert.equal(full.saved[0].changes.find(change => change.label === 'เตือนใน LINE')?.value, 'ไม่เตือน (บัญชีนี้เตือนได้เดือนละ 5 ครั้ง เดือนนี้ครบแล้ว)');
   const saved = (full.saved[0].record as { appointments: Appointment[] }).appointments.find(item => item.title === 'x')!;
   assert.deepEqual([saved.remindBefore, saved.remindAt, saved.remindTime], [null, null, null]);
   const roomy = fixture({ tier: 'plus', jobs: timedJobs, appointments });

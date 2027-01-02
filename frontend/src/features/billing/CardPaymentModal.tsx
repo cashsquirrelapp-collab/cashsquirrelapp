@@ -37,7 +37,7 @@ function CardHeader({ duration, tier = 'pro' }: { duration: string; tier?: Check
 // What the amount is made of (owner, 2026-10-25): the membership and the payment fee, shown before paying.
 function AmountSummary({ amount, note, parts, priceLabel }: { amount: string; note?: React.ReactNode; parts?: { price: number; fee: number }; priceLabel: string }) {
   return <div className="mt-5 rounded-2xl border border-brand-border bg-brand-faint/60 px-4 py-3.5 dark:bg-white/[0.04]">
-    {parts && <div className="mb-2.5 space-y-1 border-b border-brand-border pb-2.5 text-[13px] leading-relaxed dark:border-white/10" data-testid="card-fee-breakdown">
+    {parts && parts.fee > 0 && <div className="mb-2.5 space-y-1 border-b border-brand-border pb-2.5 text-[13px] leading-relaxed dark:border-white/10" data-testid="card-fee-breakdown">
       <div className="flex justify-between gap-3"><span className="text-brand-muted">{priceLabel}</span><span className="tabular-nums text-brand-text dark:text-white">{tr("฿{0}", parts.price.toLocaleString('th-TH'))}</span></div>
       <div className="flex justify-between gap-3"><span className="text-brand-muted">{tr("ค่าธรรมเนียมชำระเงิน")}</span><span className="tabular-nums text-brand-text dark:text-white">{tr("฿{0}", parts.fee.toLocaleString('th-TH'))}</span></div>
     </div>}

@@ -78,5 +78,5 @@ test('the allowance never refills, and the end is said as free tokens used up', 
     assert.match(error.message, /ครบสิทธิ์ของบัญชีใหม่แล้ว/);
     return true;
   });
-  assert.throws(() => refuse('tokens', null, true, false, false), /เดือนนี้เลขาตอบคำถามทั่วไปครบสิทธิ์ของบัญชีฟรีแล้ว/);
+  assert.throws(() => refuse('tokens', null, true, false, false), /เดือนนี้เลขาตอบคำถามทั่วไปครบสิทธิ์แล้ว .*หรือสมัคร Pro/);
 });

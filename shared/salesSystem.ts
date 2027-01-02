@@ -1,15 +1,21 @@
 import type { PlanTier } from './plans.js';
 
-// The sales system from January 2570 (owner, 2027-01-02: "ทำระบบขายแบบใหม่ให้กระรอก"). Two things are sold:
-//   ซื้อขาด  ฿99 once, for the website only: jobs, money, documents and Google Sheets. No LINE, no เลขา (anything that asks a model).
-//   Pro      ฿169 a month, by the month only: LINE and เลขา as well. Whoever has paid for Pro keeps the website after it ends.
-// Every new account has all of Pro for a week (shared/trial.ts). From LOCK_FROM an account that has paid nothing can open and
-// change what it has, and cannot add anything new. Plus is not sold any more; its members keep what they paid for.
-// One file says the prices, the days and who may do what, so the server, the app, LINE and the notices cannot disagree.
+import { WEEK_TRIAL_FROM } from './trial.js';
 
-/** The week's notice in the app (owner: "ขึ้นประกาศในระบบล่วงหน้า 1 อาทิตย์"): Monday 4 to Sunday 10 January 2027. */
-export const SALES_NOTICE_FROM = Date.parse('2027-01-04T00:00:00+07:00');
-/** Monday 11 January 2027, 00:00 Bangkok: the lock starts, and ซื้อขาด costs its regular price. */
+// The sales system from January 2570. Owner, 2027-01-03 ("เอาตามนี้เลย แก้แล้วขึ้นเว็บเลย"): the website is free for everyone, and one
+// plan is sold:
+//   ฟรี   the website: jobs, the board, money, documents within the month's count, Google Sheets, web notifications.
+//   Pro   ฿169 a month, by the month only, exactly the price shown: LINE and เลขา as well, and no limits on the website.
+// An account made from WEEK_TRIAL_FROM has all of Pro for a week (shared/trial.ts); after it LINE and เลขา need Pro. An account
+// made before keeps LINE and เลขา as it had them, free, with the month's counts (owner: those who were here first). Plus is not
+// sold any more; its members keep what they paid for. What an account has can always be opened and exported.
+//
+// Kept for later and switched off (the day before's plan, 2027-01-02): ซื้อขาด, one payment for the website, sold only with
+// KRAROK_LICENCE_ENABLED=on, and the lock that stops an account that has paid nothing from adding records, only with
+// KRAROK_SALES_LOCK=on. The owner means to charge new accounts by the year once the servers cost about ฿2,000 a month, told 30
+// days ahead; accounts made before then stay free.
+
+/** From here the lock holds, where it is switched on, and ซื้อขาด costs its regular price. */
 export const LOCK_FROM = Date.parse('2027-01-11T00:00:00+07:00');
 export const LOCK_DAY = '2027-01-11';
 export const LICENCE_SALE_LAST_DAY = '2027-01-10';
@@ -37,16 +43,22 @@ export const licenceOnSale = (now: Date | number = Date.now()): boolean => insta
 export const licencePriceAt = (now: Date | number = Date.now()): LicencePrice => (licenceOnSale(now) ? LICENCE_PRICES.sale : LICENCE_PRICES.regular);
 export const lockStarted = (now: Date | number = Date.now()): boolean => instant(now) >= LOCK_FROM;
 
+/** Whether an account keeps LINE and เลขา without a plan: made before the week of Pro began. Not known: kept, nobody is turned away. */
+export function keepsLine(createdAt: string | number | Date | null | undefined): boolean {
+  const made = createdAt === null || createdAt === undefined ? NaN : new Date(createdAt).getTime();
+  return !(made >= WEEK_TRIAL_FROM);
+}
+
 /** What an account may do. `add`: make new records on the website. `assistant`: LINE and เลขา. */
 export interface SalesAccess { licence: boolean; add: boolean; assistant: boolean }
 
 /**
- * `tier`: the plan now (an active trial and the owner's grant count as Pro). `licence`: it has paid once, for ซื้อขาด or for a
- * plan. `lock`: false while the lock is switched off on the server (KRAROK_SALES_LOCK=off).
+ * `tier`: the plan now (an active trial and the owner's grant count as Pro). `createdAt`: when the account was made.
+ * `licence`: it has paid once, for ซื้อขาด or for a plan. `lock`: whether the lock is switched on (off unless the server says so).
  */
-export function salesAccess({ tier, licence, now = Date.now(), lock = true }: { tier: PlanTier; licence: boolean; now?: Date | number; lock?: boolean }): SalesAccess {
+export function salesAccess({ tier, createdAt, licence = true, now = Date.now(), lock = false }: { tier: PlanTier; createdAt: string | number | Date | null | undefined; licence?: boolean; now?: Date | number; lock?: boolean }): SalesAccess {
   const locked = lock && lockStarted(now);
-  return { licence, add: !locked || tier !== 'free' || licence, assistant: !locked || tier !== 'free' };
+  return { licence, add: !locked || tier !== 'free' || licence, assistant: tier !== 'free' || (!locked && keepsLine(createdAt)) };
 }
 
 /** What a locked account reads wherever it tries to add something. */

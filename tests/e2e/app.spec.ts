@@ -1,7 +1,7 @@
 import { test,expect } from '@playwright/test';
 import { textOverlapIssues } from './textOverlap';
 import { readFileSync } from 'node:fs';
-import { formatBaht, plusPriceParts, proPriceParts } from '../../shared/proPricing';
+import { formatBaht, proPriceParts } from '../../shared/proPricing';
 test.beforeEach(async({page})=>{
  await page.route('**/api/groups?*',route=>route.fulfill({json:{systemRole:'user',groups:[],invitations:[],total:0,page:0}}));
  // The browser suite is isolated from Supabase; profile calls must be mocked too.
@@ -1139,7 +1139,7 @@ test('กำไรสุทธิ opens the monthly statement without the curren
 // came in):
 // ตารางงาน, the month on one page and the latest features came in on 2026-12-22, and the calendar part went into ตารางงาน.
 // How it is better and why connect LINE came in on 2026-12-23, and a computer's first screen shows the board in a computer window.
-const LANDING_HEADINGS=['หนึ่งวันของฟรีแลนซ์','รับงานผ่านแชต','แจ้งเลขาเพียง','งานแสดงบนบอร์ดทันที','ลูกค้าขอแก้ไขเพิ่ม','ถึงกำหนดส่งงาน','ติดตามยอดค้างรับ','ได้รับชำระเรียบร้อย','ถึงกำหนดยื่นภาษี','กระดานคัมบังสำเร็จรูป','ในแบบของคุณ','ใบเสนอราคาถึงใบเสร็จ','ต่างจากจดเองอย่างไร','บันทึกงานผ่าน LINE','แค่รับงานก็เหนื่อยพอแล้ว','วันละไม่ถึง','คำถามที่พบบ่อย'];
+const LANDING_HEADINGS=['หนึ่งวันของฟรีแลนซ์','รับงานผ่านแชต','แจ้งเลขาเพียง','งานแสดงบนบอร์ดทันที','ลูกค้าขอแก้ไขเพิ่ม','ถึงกำหนดส่งงาน','ติดตามยอดค้างรับ','ได้รับชำระเรียบร้อย','กระดานคัมบังสำเร็จรูป','ในแบบของคุณ','ใบเสนอราคาถึงใบเสร็จ','ต่างจากจดเองอย่างไร','บันทึกงานผ่าน LINE','แค่รับงานก็เหนื่อยพอแล้ว','กระดานจัดการงาน','คำถามที่พบบ่อย'];
 test('landing: the hero says what the app does and opens LINE at once; the page reads no account data',async({page})=>{
  const api:string[]=[];
  page.on('request',r=>{const u=new URL(r.url());if(u.pathname.startsWith('/api/'))api.push(`${r.method()} ${u.pathname}`);});
@@ -1156,12 +1156,12 @@ test('landing: the hero says what the app does and opens LINE at once; the page 
  for(const name of LANDING_HEADINGS)await expect(page.getByRole('heading',{name:new RegExp(name)})).toBeVisible();
  // every picture is described, or marked as decoration
  expect(await page.locator('main img:not([alt])').count()).toBe(0);
- // Free, Plus and Pro (since 2026-11-16) at the prices the app sells today; the payment fee is shown before paying
+ // the free website and Pro (since 3 Jan 2570) at the price the app sells today
  const pricing=page.locator('#pricing');
  await expect(pricing).toContainText(formatBaht(proPriceParts('month').price));
- await expect(pricing).toContainText(formatBaht(plusPriceParts('month').price));
- await expect(pricing).toContainText('ราคายังไม่รวมค่าธรรมเนียมชำระเงิน');
- await expect(pricing).not.toContainText('฿149');
+ await expect(pricing).toContainText('฿0');
+ await expect(pricing).toContainText('ไม่รวมการใช้งานผ่าน LINE และการแจ้งเตือนทาง LINE');
+ await expect(pricing).not.toContainText(/฿149|฿99|฿69|Plus/);
  expect(api.filter(a=>a!=='GET /api/auth'&&a!=='GET /api/public-stats'&&a!=='GET /api/popup-banners')).toEqual([]); // the page reads no account data and writes nothing (the signup total is only a number; the owner's banners are public)
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.locator('.cl-bar').getByRole('link',{name:'เข้าสู่ระบบ'}).click();
@@ -1176,7 +1176,7 @@ test('landing without motion: every section, its pictures and the questions are 
  for(const name of [...LANDING_HEADINGS,'ตั้งแต่วันนี้'])await expect(page.getByRole('heading',{name:new RegExp(name)})).toBeVisible();
  // each example described as a picture
  for(const name of [/หน้าตารางงานแบบบอร์ดของแอปบนคอม/,/^ตัวอย่างบอร์ดที่แต่งแล้ว/])await expect(page.getByRole('img',{name})).toBeVisible();
- await expect(page.getByText('เริ่มใช้งานฟรีได้หรือไม่?')).toBeVisible();
+ await expect(page.getByText('Krarok มีค่าใช้จ่ายหรือไม่?')).toBeVisible();
  expect(await page.locator('main img').count()).toBeGreaterThan(5);
  await expect(page.locator('#top').getByRole('link',{name:/เพิ่มเพื่อนใน LINE/})).toBeVisible();
 });

@@ -383,31 +383,32 @@ test('เลขา sets what a reminder is about on the card, keeps it with the 
 });
 
 // Owner, 2027-01-02: "แบบซื้อขาดไม่มีแจ้งเตือนผ่าน LINE แต่ถ้าเพิ่มเว็บไว้หน้าจอโฮมและเปิดแจ้งเตือน ให้แจ้งเตือนผ่านเว็บได้".
-test('no LINE, or LINE not in the plan after the lock: the reminder comes to the devices with web notifications on, once', async () => {
+test('no LINE, or a new account on the free website: the reminder comes to the devices with web notifications on, once', async () => {
   const phone = { endpoint: 'https://fcm.googleapis.com/a', p256dh: 'p', auth: 'a', at: '' };
   const pushes: { to: string; title: string; body: string; url: string }[] = [];
   const kept: string[][] = [];
   const web = (overrides: Partial<JobReminderDependencies> = {}) => deps({ due: [due('u1', 'a', '15:30', '2027-01-12')], now: () => new Date('2027-01-12T08:30:00Z'),
-    person: async () => ({ createdAt: '2026-10-31T00:00:00Z', paused: false }),
+    person: async () => ({ createdAt: '2027-01-03T02:00:00Z', paused: false }),
     devices: async () => [phone, { ...phone, endpoint: 'https://fcm.googleapis.com/b', detail: false }, { ...phone, endpoint: 'https://fcm.googleapis.com/gone' }],
     push: async (device, message) => { if (device.endpoint.endsWith('gone')) return 'gone'; pushes.push({ to: device.endpoint.at(-1)!, ...message }); return 'sent'; },
     keepDevices: async (_user, devices) => { kept.push(devices.map(device => device.endpoint.at(-1)!)); }, ...overrides });
   const locked = web();
   const result = await sendJobReminders(locked.deps);
   assert.equal(result.pushed, 1);
-  assert.equal(locked.sent.length, 0, 'nothing in LINE: it is Pro\'s from 11 January');
+  assert.equal(locked.sent.length, 0, 'nothing in LINE: it is Pro\'s for an account made since 3 January');
   assert.deepEqual(pushes.map(push => push.to), ['a', 'b']);
   assert.match(pushes[0].body, /งาน a/);
   assert.equal(pushes[0].url, '/jobs?job=a');
   assert.doesNotMatch(pushes[1].body, /งาน a/, 'a device that hides details is told no name');
   assert.deepEqual(kept, [['a', 'b']], 'a device that is gone is dropped');
   assert.equal((await sendJobReminders(locked.deps)).pushed, 0, 'once');
-  // Pro keeps LINE after the lock.
+  // Pro has LINE.
   const pro = web({ plans: async () => new Map([['u1', { status: 'active', plan: 'pro_monthly', current_period_end: '2027-02-01T00:00:00Z' }]]) });
   assert.equal((await sendJobReminders(pro.deps)).sent, 1);
   assert.equal(pro.sent.length, 1);
-  // Before the lock: LINE as always; an account without LINE gets it on its devices.
+  // The first week, and an account from before: LINE as always; an account without LINE gets it on its devices.
   const day = { due: [due('u1', 'a', '15:30', '2027-01-06')], now: () => new Date('2027-01-06T08:30:00Z') };
+  assert.equal((await sendJobReminders(web({ person: async () => ({ createdAt: '2026-10-31T00:00:00Z', paused: false }) }).deps)).sent, 1);
   assert.equal((await sendJobReminders(web(day as never).deps)).sent, 1);
   assert.equal((await sendJobReminders(web({ ...day, accounts: async () => new Map([['u1', { email: 'x', lineUserId: null }]]) } as never).deps)).pushed, 1);
   // Nothing arrived: the next run tries again.

@@ -14,7 +14,8 @@ import { isStripeCustomerOwnedByUser } from './stripeSubscriptions.js';
 import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, type ProPeriod } from '../../../shared/proPricing.js';
 import { LICENCE_PERIOD, LICENCE_TIER } from '../../../shared/salesSystem.js';
 import { hasWebLicence } from './licence.js';
-import { assertPrepaidSession, buildPrepaidCheckout, isProPeriod, orderTier, plusOnSale, prepaidLookup, PREPAID_OFFER,
+import { proMonthFlatNow } from './proMonthPrice.js';
+import { assertPrepaidSession, buildPrepaidCheckout, isProPeriod, licenceSold, orderTier, plusOnSale, prepaidLookup, PREPAID_OFFER,
   stripeId, validatedPrepaidPayment, validPrepaidPrice, type OrderTier, type PaymentMethod, type PrepaidOrder } from './prepaidPlans.js';
 
 /** Fixed stage names and durations only: never log customers, sessions, keys or card data. */
@@ -145,9 +146,10 @@ async function cancelOwnedCheckout(order: PrepaidOrder) {
  * left behind there). */
 export async function startPrepaidCheckout(user: User, periodValue: unknown, method: PaymentMethod, cardOptions?: CardOptions, timing: BillingTimings = billingTimings(), origin: string = appOrigin(), tier: OrderTier = 'pro', beforeReserve?: () => Promise<void>) {
   if (!prepaidEnabled()) throw new HttpError(503, 'ระบบชำระเงินกำลังเตรียมเปิดให้บริการ');
-  // ซื้อขาด and Pro by the month are what is sold (owner, 2027-01-02: shared/salesSystem.ts), whatever an old page or a
-  // crafted request asks. ซื้อขาด is paid once, so it never renews and is never sold twice to one account.
+  // Pro by the month is what is sold (owner, 2027-01-03: shared/salesSystem.ts), whatever an old page or a crafted request
+  // asks. ซื้อขาด, where it is switched on, is paid once, so it never renews and is never sold twice to one account.
   const licence = tier === LICENCE_TIER;
+  if (licence && !licenceSold()) throw new HttpError(409, 'Krarok บนเว็บใช้ได้ฟรี ไม่ต้องชำระเงิน', 'licence_closed');
   let period: ProPeriod | typeof LICENCE_PERIOD;
   if (licence) {
     if (periodValue !== LICENCE_PERIOD || cardOptions?.autoRenew) throw new HttpError(400, 'ซื้อขาดชำระครั้งเดียว ไม่มีการต่ออายุ');
@@ -156,7 +158,7 @@ export async function startPrepaidCheckout(user: User, periodValue: unknown, met
   } else {
     if (!isProPeriod(periodValue)) throw new HttpError(400, 'กรุณาเลือกแพ็กเกจที่เปิดขาย');
     period = periodValue;
-    if (tier === 'plus' && !plusOnSale()) throw new HttpError(409, 'แพ็กเกจ Plus ปิดการขายแล้ว เลือกซื้อขาดหรือ Pro ได้ที่หน้าแพ็กเกจ', 'plus_closed');
+    if (tier === 'plus' && !plusOnSale()) throw new HttpError(409, 'แพ็กเกจ Plus ปิดการขายแล้ว เลือก Pro ได้ที่หน้าแพ็กเกจ', 'plus_closed');
     if (!(tier === 'plus' ? PLUS_CHECKOUT_OPEN : PRO_CHECKOUT_OPEN)[period]) throw new HttpError(409, 'แพ็กเกจนี้ปิดการขายแล้ว Pro ชำระเป็นรายเดือน', 'period_closed');
   }
   const customCard = method === 'card' && process.env.KRAROK_CUSTOM_CARD_ENABLED === 'true';
@@ -170,14 +172,16 @@ export async function startPrepaidCheckout(user: User, periodValue: unknown, met
   if (beforeReserve) await timing.measure('left_behind', beforeReserve);
   // One moment for the price looked up and checked: on 1 Dec 2569 the monthly price changes at midnight.
   const pricedAt = Date.now();
+  // A month of Pro is ฿169 flat once the database reserves it at that (services/proMonthPrice.ts); ฿188 until then.
+  const flat = tier === 'pro' && period === 'month' ? await timing.measure('month_price', proMonthFlatNow) : false;
   const [prices, configuration, pending] = await Promise.all([
-    timing.measure('prices', () => stripe.prices.list({ lookup_keys: [renewal ? recurringLookup(renewal.period, pricedAt, renewal.tier) : prepaidLookup(period, pricedAt, tier)], active: true, limit: 2 })),
+    timing.measure('prices', () => stripe.prices.list({ lookup_keys: [renewal ? recurringLookup(renewal.period, pricedAt, renewal.tier, flat) : prepaidLookup(period, pricedAt, tier, flat)], active: true, limit: 2 })),
     timing.measure('configuration', () => checkoutConfiguration(livemode)),
     timing.measure('pending', () => getSupabaseAdmin().from('cashflow_prepaid_orders').select('*')
       .eq('user_id', user.id).in('status', ['reserved','open'])),
   ]);
   const price = prices.data[0];
-  if (prices.data.length !== 1 || !(renewal ? validRecurringPrice(price, renewal.period, livemode, pricedAt, renewal.tier) : validPrepaidPrice(price, period, livemode, pricedAt, tier))) {
+  if (prices.data.length !== 1 || !(renewal ? validRecurringPrice(price, renewal.period, livemode, pricedAt, renewal.tier, flat) : validPrepaidPrice(price, period, livemode, pricedAt, tier, flat))) {
     throw new HttpError(503, 'ราคายังไม่พร้อมรับชำระ กรุณาลองใหม่ภายหลัง');
   }
   // Abandoned attempts are managed here, never as a task for the customer. Preserve

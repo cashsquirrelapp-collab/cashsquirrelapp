@@ -59,11 +59,11 @@ for (const [width, height] of [[390, 844], [1366, 768]] as const) {
     const line = page.getByTestId('vault-free-usage');
     await open(page, '/vault', 2);
     await expect(line).toContainText('จาก 100 MB');
-    await expect(line).not.toContainText('Plus');
+    await expect(line).not.toContainText('Pro');
     for (const [days, used] of [[2, 90 * 1024 * 1024], [10, 0]] as const) {
       await page.unrouteAll({ behavior: 'ignoreErrors' });
       await open(page, '/vault', days, used);
-      await expect(line).toContainText('Plus เก็บได้ 1 GB');
+      await expect(line).toContainText('Pro เก็บได้ 5 GB');
     }
   });
 }
@@ -77,9 +77,8 @@ test('ตั้งค่า and รายงาน: no plan offered in the first
     await expect(page.getByTestId('push-paid')).toHaveCount(shown);
     await page.goto('/settings');
     await page.getByRole('region', { name: 'LINE · การแจ้งเตือน' }).getByRole('button', { name: /^LINE/ }).click();
-    const line = page.getByText(/เชื่อมบัญชี LINE เพื่อคุยกับเลขากระรอกและจดงานในแชท/);
-    await expect(line).toBeVisible();
-    expect((await line.innerText()).includes('Plus')).toBe(Boolean(shown));
+    // what LINE does, with no plan named in it at any time: this account has it (shared/salesSystem.ts keepsLine)
+    await expect(page.getByText('เชื่อมบัญชี LINE เพื่อคุยกับเลขากระรอกและจดงานในแชท', { exact: true })).toBeVisible();
     await page.goto('/report');
     await expect(page.getByRole('heading', { name: 'รายงาน', level: 1 })).toBeVisible();
     await page.locator('#main-content').getByRole('button', { name: 'ลูกค้า', exact: true }).or(page.locator('#main-content').getByRole('tab', { name: 'ลูกค้า', exact: true })).click();

@@ -45,7 +45,7 @@ export function LineWhy({ start }: { start: React.ReactNode }) {
           ))}
         </div>
         {/* Said before anyone adds LINE (owner, 2027-01-02: "บอกบนเว็บให้ชัดก่อนจ่ายด้วย"). */}
-        <small className="v7-scene-plan">{keep(tr('LINE เป็นฟังก์ชันแยก อยู่ในแพ็กเกจ Pro แบบซื้อขาดไม่รวม LINE'))}</small>
+        <small className="v7-scene-plan">{keep(tr('LINE เป็นฟังก์ชันแยก อยู่ในแพ็กเกจ Pro สมาชิกใหม่ใช้ได้ฟรี 7 วัน'))}</small>
         <div className="v8-line-cta">{start}</div>
       </div>
       <div className="v8-line-screens" ref={screens}>

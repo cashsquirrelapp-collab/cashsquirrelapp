@@ -1716,20 +1716,18 @@ test('phones: เลขา\'s answer uses the width evenly, amounts stay whole, 
 
 // Owner, 2026-12-04: "เวลาส่งเกินกำหนด ... แนะนำให้เติมโปรหรือเติมพลัสเลยในแชท".
 for (const [width, height] of [[1440, 900], [390, 844]] as const) {
-  test(`past the month's bills at ${width}: Plus and Pro offered in the chat with their price, each opens its plan`, async ({ page }) => {
+  test(`past the month's bills at ${width}: Pro offered in the chat with its price, and it opens the plan`, async ({ page }) => {
     await open(page, { width, height, reply: body => body.action === 'message'
-      ? { status: 200, json: { text: 'เดือนนี้ส่งบิลหรือสลิปให้เลขาอ่านครบ 10 ใบแล้ว อัปเกรดเป็น Plus เพื่อส่งได้ 50 ใบต่อเดือน หรือ Pro ส่งได้ไม่จำกัด', route: 'chat', tokens: 0, tokensLeft: 990, trialLeft: null,
-        cards: [{ kind: 'upgrade', what: 'bills', tiers: ['plus', 'pro'] }] } }
+      ? { status: 200, json: { text: 'เดือนนี้ส่งบิลหรือสลิปให้เลขาอ่านครบ 10 ใบแล้ว อัปเกรดเป็น Pro ส่งได้ไม่จำกัด', route: 'chat', tokens: 0, tokensLeft: 990, trialLeft: null,
+        cards: [{ kind: 'upgrade', what: 'bills', tiers: ['pro'] }] } }
       : { status: 200, json: {} } });
     await ask(page, 'บิลนี้');
     const card = page.getByTestId('chat-upgrade');
-    // Pro first, each with เลขากระรอก in that plan's outfit; the badge is readable gold on espresso.
-    await expect(card.locator('[data-tier]')).toHaveCount(2);
+    // Plus is off sale (2027-01-03): Pro alone, with เลขากระรอก in its outfit; the badge is readable gold on espresso.
+    await expect(card.locator('[data-tier]')).toHaveCount(1);
     await expect(card.locator('[data-tier]').first()).toHaveAttribute('data-tier', 'pro');
     await expect(card.locator('[data-tier="pro"] img')).toHaveAttribute('src', '/plans/outfit-pro-v1.png');
     expect(await card.locator('.asx-plan-badge').evaluate(el => getComputedStyle(el).color)).toBe('rgb(78, 42, 28)');
-    await expect(card.locator('[data-tier="plus"]')).toContainText('ส่งบิลหรือสลิป 50 ใบ/เดือน');
-    await expect(card.locator('[data-tier="plus"]')).toContainText('฿99');
     await expect(card.locator('[data-tier="pro"]')).toContainText('ส่งบิลและสลิปได้ไม่จำกัด');
     await expect(card.locator('[data-tier="pro"]')).toContainText('฿169');
     await card.scrollIntoViewIfNeeded();
@@ -1751,7 +1749,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
   });
 }
 
-test('a free account out of questions gets Plus and Pro offered under the server\'s message', async ({ page }) => {
+test('a free account out of questions gets Pro offered under the server\'s message', async ({ page }) => {
   await open(page, { reply: () => ({ status: 402, json: { error: 'เดือนนี้เลขาตอบคำถามทั่วไปครบสิทธิ์ของบัญชีฟรีแล้ว', code: 'ai_trial_used' } }) });
   await ask(page, 'สวัสดี');
   await expect(page.getByTestId('chat-upgrade')).toContainText('ถามเลขาได้มากที่สุด พร้อมผู้ช่วยภาษี');

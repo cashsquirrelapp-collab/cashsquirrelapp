@@ -13,7 +13,7 @@ export function remindersAllowed(sub: ReminderSubscription | undefined, createdA
   return inFreeTrial(createdAt, now) || isAdminGrant || isPaidActive;
 }
 
-async function accountOf(userId: string): Promise<{ sub: ReminderSubscription | undefined; createdAt: string | undefined }> {
+export async function accountOf(userId: string): Promise<{ sub: ReminderSubscription | undefined; createdAt: string | undefined }> {
   const db = getSupabaseAdmin();
   const [sub, account] = await Promise.all([
     db.from('subscriptions').select('status,plan,current_period_end').eq('user_id', userId).maybeSingle(),

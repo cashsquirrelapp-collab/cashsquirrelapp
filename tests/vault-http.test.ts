@@ -80,7 +80,7 @@ test('a free account keeps 100 MB; a file that does not fit is refused and nothi
   assert.equal(full.status, 402);
   const body = await full.json();
   assert.equal(body.code, 'vault_free_full');
-  assert.match(body.error, /คลังเอกสารใช้พื้นที่ครบ 100 MB แล้ว อัปเกรดเป็น Plus เพื่อเก็บได้ 1 GB หรือ Pro 5 GB/);
+  assert.match(body.error, /คลังเอกสารใช้พื้นที่ครบ 100 MB แล้ว สมัคร Pro เพื่อเก็บได้ 5 GB/);
   assert.equal(rows.length, 1);
   // Deleting a file frees its space.
   rows = [];

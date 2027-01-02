@@ -260,6 +260,23 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
 - Exceptions for this screen only (owner): gradient text on the greeting, glass content tiles, pill-round buttons.
 - Answers keep stable IDs; labels can change. Never put the nickname on documents.
 
+### What is sold (owner, 2027-01-03: "เอาตามนี้เลย ... สแกนจ่ายได้เลยนะไม่ต้องผูกบัตร ... ไม่บวกค่าธรรมเนียม")
+
+Where an older note says otherwise (Plus, 3 months, a year, a fee on top, LINE on Free), this one holds.
+
+- Two things on every surface (plans page, landing, LINE's cards, เลขา, terms): ฟรี on the website, and Pro ฿169 a month. Plus and longer
+  periods are not sold; members who have them keep them, and their renewals, as agreed.
+- The price shown is the price charged, for every way to pay. No fee row when there is no fee. Until the database charges ฿169
+  (`database/pro_month_169_2027_01.sql`), the amount with its fee is shown before paying, never a smaller one.
+- Scan to pay comes first and is said in words where Pro is offered: "สแกนจ่ายทีละเดือนได้ ไม่ต้องผูกบัตร". The card, renewing by itself, is the other way.
+- New accounts (from 3 Jan 2570) have all of Pro for 7 days, then the website free; LINE and เลขา are Pro's. Accounts from before keep LINE and เลขา
+  free with the limits they had. Say it at once when someone adds LINE, and on the plans page before paying. `shared/salesSystem.ts` decides.
+- Records are never held back: nobody is stopped from seeing or exporting their own work.
+- The free website reminds through the browser: เพิ่มไปหน้าจอโฮม in one press where the browser can install (`install.ts`), the arrow to the share
+  button on an iPhone, and "open in Safari first" inside LINE or TikTok.
+- The page sells the work board first; money is the end of the story. Never Plus, a countdown or a notice of a coming charge.
+- Posters inside the app on phones take about half the screen at most (owner, 2027-01-03: "แบนเนอร์ในมือถือมันใหญ่ไป").
+
 ### Plans page (owner, 2026-10-29; design F, phones too)
 
 - One focal point: the price card in the middle. Above it the headline "เรื่องบัญชี / ไม่จำเป็นต้องเป็นเรื่องยากอีกต่อไป"
@@ -740,7 +757,7 @@ Earlier rounds, for the parts that remain:
 - Putting things on the calendar is never limited on any plan; only the LINE reminder counts (owner, 2026-12-12: "เอาลงได้
   ทั้งฟรีแบบไม่จำกัด ... แค่ว่าจะไม่แจ้งเตือน"). With the month used up, the reminder choices are disabled with a note and the
   appointment is saved without one; เลขา does the same (the card says ไม่เตือน and why) instead of refusing.
-- An appointment reminder shares the month's count with job reminders (Free 5, Plus 20, Pro unlimited) and is one spoken
+- An appointment reminder shares the month's count with job reminders (LINE: 5 on the free accounts that keep LINE, 20 on Plus, no limit on Pro; on the web no count) and is one spoken
   line in LINE ("อีก 30 นาที มีนัด … นะครับ"). เลขา answers ว่างไหม from check_schedule and prepares เพิ่มนัด / แก้ไขนัด / ลบนัด
   as confirm cards (บันทึกนัด, เปิดตารางงาน).
 

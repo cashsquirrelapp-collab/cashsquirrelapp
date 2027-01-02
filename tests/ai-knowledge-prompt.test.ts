@@ -221,7 +221,7 @@ test('LINE keeps compact phone formatting without weakening complete-card confir
 test('a Free account is told as Free, and plans come up only when asked or at a limit', () => {
   const line = buildSystemPrompt({ ...slots, plan: 'trial' }).split('\n').find(text => text.startsWith('PLAN: '))!;
   assert.match(line, /a Free account, not a trial/);
-  assert.match(line, /only when the user asks about plans or a tool says a limit is reached/);
+  assert.match(line, /come up only when the user asks about them or a tool says a limit is reached/);
   assert.doesNotMatch(line, /Pro continues after it/);
 });
 
@@ -233,7 +233,8 @@ test('what เลขา is told about the plans is what the plans give (shared/p
   assert.ok(line.includes(`${spaceLabel(PLAN_LIMITS.plus.vaultBytes)} in the vault`));
   assert.match(line, /the monthly summary and the 50 ทวิ follow-up; reports by period, the tax page and the tax-season reminder are Pro only/);
   const facts = JSON.stringify(KNOWLEDGE_BASE.features);
-  for (const tier of ['free', 'plus', 'pro'] as const) assert.ok(facts.includes(spaceLabel(PLAN_LIMITS[tier].vaultBytes)), tier);
-  // Said before Plus existed: files counted one by one, and เลขา, LINE and the 50 ทวิ follow-up as Pro's alone.
-  assert.doesNotMatch(facts, /5 ไฟล์|LINE \(Pro\)|50 ทวิ เป็นของ Pro|\(Pro \+ เชื่อม LINE\)|ต้องเป็น Pro|สำหรับ Pro\/ทดลองใช้/);
+  // Plus is not sold since 2 Jan 2570: its own members' PLAN line (above) still says what it gives.
+  for (const tier of ['free', 'pro'] as const) assert.ok(facts.includes(spaceLabel(PLAN_LIMITS[tier].vaultBytes)), tier);
+  // Old words: files counted one by one, and Pro written beside LINE as if nobody else had it (accounts from before 3 Jan 2570 do).
+  assert.doesNotMatch(facts, /5 ไฟล์|LINE \(Pro\)|\(Pro \+ เชื่อม LINE\)|ต้องเป็น Pro|สำหรับ Pro\/ทดลองใช้/);
 });

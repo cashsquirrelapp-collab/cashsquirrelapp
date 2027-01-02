@@ -1,19 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PLAN_LIMITS, spaceLabel } from '../../shared/plans';
+import { PLAN_LIMITS } from '../../shared/plans';
 import { textOverlapIssues } from './textOverlap';
 
 // The landing as one story (owner, 2026-12-22: "One storyline, not a set of separate features ... Tell it as one day of a freelancer", "Phone
 // first ... Bring in the computer only near the end, as the place to open the big board", "lead with job management"; since 2026-12-23 a
 // computer sees the big board before the day, tests/e2e/landing-story8.spec.ts). One job on one
-// phone from 09:12 to 20:05, with the same client and figures all the way: 9,000, a third round of edits for 500 (9,500), 3% withheld (285),
+// phone from 09:12 to 18:20 (the money is how it ends, owner 2027-01-02; the tax scene after it is gone), with the same client and figures all the way: 9,000, a third round of edits for 500 (9,500), 3% withheld (285),
 // 9,215 received. Then ตารางงาน's four views on a computer. With reduced motion everything is there from the start; the last tests are the motion.
 
-const TIMES = ['09:12', '09:15', '09:16', '14:20', '16:30', '17:45', '18:20', '20:05'];
-const SCENES = ['รับงานผ่านแชต', 'แจ้งเลขาเพียง ประโยคเดียว', 'งานแสดงบนบอร์ดทันที', 'ลูกค้าขอแก้ไขเพิ่ม ยอดเงินปรับอัตโนมัติ', 'ถึงกำหนดส่งงาน เลขาแจ้งเตือนใน LINE', 'ติดตามยอดค้างรับ ได้ครบทุกงาน', 'ได้รับชำระเรียบร้อย', 'ถึงกำหนดยื่นภาษี เอกสารพร้อมใช้งาน'];
+const TIMES = ['09:12', '09:15', '09:16', '14:20', '16:30', '17:45', '18:20'];
+const SCENES = ['รับงานผ่านแชต', 'แจ้งเลขาเพียง ประโยคเดียว', 'งานแสดงบนบอร์ดทันที', 'ลูกค้าขอแก้ไขเพิ่ม ยอดเงินปรับอัตโนมัติ', 'ถึงกำหนดส่งงาน เลขาแจ้งเตือนใน LINE', 'ติดตามยอดค้างรับ ได้ครบทุกงาน', 'ได้รับชำระเรียบร้อย'];
 /** What each scene's phone shows: a chat's words, or a picture of the app by its name. */
 const SHOWN: (RegExp | { picture: RegExp })[] = [
   /9,000 บาท แก้ฟรี 2 ครั้ง/, /฿9,000[\s\S]*ตัดคลิปโปรโมต[\s\S]*16:30/, { picture: /^หน้าตารางงานแบบคัมบังบนมือถือ$/ }, { picture: /แก้ 3 ครั้ง คิดเงินเพิ่ม 500 บาท ยอดเป็น 9,500 บาท/ },
-  /ส่งงานแล้ว[\s\S]*฿9,500[\s\S]*17:45/, /ขอ QR 9,215/, /9,215[\s\S]*285/, /50 ทวิ[\s\S]*฿9,500[\s\S]*฿285/,
+  /ส่งงานแล้ว[\s\S]*฿9,500[\s\S]*17:45/, /ขอ QR 9,215/, /9,215[\s\S]*285/,
 ];
 
 async function open(page: Page, width: number, height: number, motion = false) {
@@ -126,8 +126,10 @@ for (const [width, height] of [[390, 844], [320, 568]] as const) {
 
 test('the plan each scene needs, from shared/plans.ts, and the phone\'s four views on the board scene', async ({ page }) => {
   await open(page, 390, 844);
-  await expect(page.locator('.v7-scene[data-scene="note"] .v7-scene-plan')).toHaveText(`แพ็กเกจ Free ตั้งการแจ้งเตือนได้ ${PLAN_LIMITS.free.timedRemindersPerMonth} ครั้งต่อเดือน`);
-  await expect(page.locator('.v7-scene[data-scene="tax"] .v7-scene-plan')).toHaveText(`พื้นที่เก็บไฟล์ Free ${spaceLabel(PLAN_LIMITS.free.vaultBytes)} · ผู้ช่วยภาษีอยู่ใน Pro`);
+  // LINE is said to be Pro's where the day first uses it, and again where adding LINE is offered (owner, 2027-01-02)
+  await expect(page.locator('.v7-scene[data-scene="note"] .v7-scene-plan')).toHaveText('แชตใน LINE อยู่ในแพ็กเกจ Pro ทดลองฟรี 7 วัน');
+  await expect(page.locator('#cl-line .v7-scene-plan')).toHaveText('LINE เป็นฟังก์ชันแยก อยู่ในแพ็กเกจ Pro สมาชิกใหม่ใช้ได้ฟรี 7 วัน');
+  await expect(page.locator('#cl-docs .v8-docs-plan')).toHaveText(`แบบฟรีออกเอกสารได้เดือนละ ${PLAN_LIMITS.free.documentsPerMonth} ฉบับ Pro ไม่จำกัด`);
   const board = page.locator('.v7-scene[data-scene="board"]');
   await expect(board.getByRole('button')).toHaveText(['คัมบัง', 'ปฏิทิน', 'รายการ', 'ไทม์ไลน์']);
   for (const name of ['ปฏิทิน', 'รายการ', 'ไทม์ไลน์', 'คัมบัง']) {
@@ -190,7 +192,7 @@ const look = (page: Page, part: string) => page.locator(part).first().evaluate(n
 test('with motion on: every part in its place once it is read, words never faded, whole Thai words on one line', async ({ page }) => {
   test.setTimeout(75_000);
   await open(page, 390, 844, true);
-  for (const part of ['.v7-scene .v7-tile', '[data-scene="note"] h3', '[data-scene="note"] .v7-rise', '[data-scene="tax"] .v7-rise', '#cl-planner .cl-head', '.v7-desk-in', '.cl-problem-head', '.cl-note', '.cl-faq-side', '.cl-final-card']) {
+  for (const part of ['.v7-scene .v7-tile', '[data-scene="note"] h3', '[data-scene="note"] .v7-rise', '[data-scene="paid"] .v7-rise', '#cl-planner .cl-head', '.v7-desk-in', '.cl-problem-head', '.cl-note', '.cl-faq-side', '.cl-final-card']) {
     await page.evaluate(sel => { const el = document.querySelector(sel)!; window.scrollTo(0, el.getBoundingClientRect().top + scrollY - innerHeight * 0.8); }, part);
     await page.waitForTimeout(120);
     expect((await look(page, part)).opacity, `${part}, coming in`).toBe(1);
@@ -258,7 +260,7 @@ test('with motion on, a computer: the light of the day stays behind its last sce
   await open(page, 1440, 900, true);
   // the day comes after the boards on a computer (2026-12-23): once it has gone by, the light of the day behind its last scene
   await page.evaluate(() => window.scrollTo(0, document.querySelector('#cl-better')!.getBoundingClientRect().top + scrollY - innerHeight * 0.4));
-  await expect(page.locator('.v7-stage-in')).toHaveAttribute('data-day', 'night');
+  await expect(page.locator('.v7-stage-in')).toHaveAttribute('data-day', 'sunset');
 });
 
 test('with reduced motion nothing waits: no card in the air, no coins, the board\'s tile scrolls like the others', async ({ page }) => {

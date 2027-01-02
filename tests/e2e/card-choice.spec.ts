@@ -36,17 +36,14 @@ async function openCard(page: Page) {
     }; } }; };` }));
   let attempt = 0;
   await page.route('**/api/billing', route => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: { checkout_ready: true, subscription: free } });
+    if (route.request().method() === 'GET') return route.fulfill({ json: { checkout_ready: true, subscription: free, pro_month: 169 } });
     const body = route.request().postDataJSON(); posts.push(body); attempt++;
     return route.fulfill({ json: { destination: 'embedded', customCard: true, autoRenew: body.autoRenew, saveCard: body.saveCard, period: body.period,
-      amount: 17700, months: 1, method: 'card', orderId: `order-${attempt}`, clientSecret: `cs_choice_${attempt}`, publishableKey: 'pk_test_choice', expiresAt: new Date(Date.now() + 45 * 60_000).toISOString() } });
+      amount: 16900, months: 1, method: 'card', orderId: `order-${attempt}`, clientSecret: `cs_choice_${attempt}`, publishableKey: 'pk_test_choice', expiresAt: new Date(Date.now() + 45 * 60_000).toISOString() } });
   });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/plans');
-  // The page opens on the year (2026-12-04, paying ahead first); this file is about the monthly card.
-  const monthly = page.getByRole('radio', { name: 'รายเดือน', exact: true });
-  if (await monthly.waitFor({ timeout: 5_000 }).then(() => true, () => false)) await monthly.click();
-  await page.getByTestId('pro-card').getByRole('button', { name: /^สมัคร Pro( รายเดือน)?$/ }).click();
+  await page.getByTestId('pro-card').getByRole('button', { name: 'จ่ายด้วยบัตร', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'ชำระด้วยบัตร' });
   await expect(dialog.getByLabel('หมายเลขบัตรทดสอบ')).toBeVisible();
   return { dialog, posts };

@@ -30,13 +30,16 @@ async function qrPicture(qr: Blob, lines: { title: string; plan: string; amount:
   return new Promise((resolve, reject) => canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('toBlob'))), 'image/png'));
 }
 
-export function DirectQrModal({ period, tier = 'pro', checkout, status, error, onClose, onRetry, accountId }: {
+export function DirectQrModal({ period, tier = 'pro', amount, checkout, status, error, onClose, onRetry, accountId }: {
   period: CheckoutPeriod; tier?: CheckoutTier; checkout: DirectQrPayment | null; status: 'loading' | 'pending' | 'paid' | 'expired';
+  /** What it will charge, in baht, known before the QR is made (App's proMonth); none = the plan's listed total. */
+  amount?: number;
   error?: string; onClose: () => void; onRetry: () => void;
   /** The signed-in account, for the QR picture request. */
   accountId?: string | null;
 }) {
-  const now = checkoutParts(tier, period);
+  const listed = checkoutParts(tier, period);
+  const now = { ...listed, ...(amount === undefined ? undefined : checkoutPartsForCharge(tier, listed.months, amount)) };
   const name = checkoutName(tier), length = checkoutLength(tier, now.months);
   // What the amount is made of, shown before paying (owner, 2026-10-25): the QR's own amount, so a QR made just before
   // 1 Dec 2569 keeps showing the amount it charges.
@@ -104,8 +107,9 @@ export function DirectQrModal({ period, tier = 'pro', checkout, status, error, o
       </div>
       <div className="space-y-2 rounded-xl bg-black/5 p-4 text-sm dark:bg-white/5">
         <div className="flex justify-between gap-3"><span className="text-brand-muted">{tr("สิทธิ์ {0}", name)}</span><span>{length}</span></div>
-        <div className="flex justify-between gap-3" data-testid="qr-price"><span className="text-brand-muted">{checkoutPriceLabel(tier)}</span><span className="tabular-nums">{tr("฿{0}", parts.price.toLocaleString('th-TH'))}</span></div>
-        <div className="flex justify-between gap-3" data-testid="qr-fee"><span className="text-brand-muted">{tr("ค่าธรรมเนียมชำระเงิน")}</span><span className="tabular-nums">{tr("฿{0}", parts.fee.toLocaleString('th-TH'))}</span></div>
+        {/* No fee, no breakdown: one amount (owner, 2027-01-03). */}
+        {parts.fee > 0 && <><div className="flex justify-between gap-3" data-testid="qr-price"><span className="text-brand-muted">{checkoutPriceLabel(tier)}</span><span className="tabular-nums">{tr("฿{0}", parts.price.toLocaleString('th-TH'))}</span></div>
+        <div className="flex justify-between gap-3" data-testid="qr-fee"><span className="text-brand-muted">{tr("ค่าธรรมเนียมชำระเงิน")}</span><span className="tabular-nums">{tr("฿{0}", parts.fee.toLocaleString('th-TH'))}</span></div></>}
         <div className="flex justify-between gap-3 border-t border-brand-border pt-2 dark:border-white/10"><span className="text-brand-muted">{tr("ชำระครั้งเดียว")}</span><strong className="text-lg text-brand-primary">{tr("฿{0}", parts.total.toLocaleString('th-TH'))}</strong></div>
       </div>
       {!error && status === 'pending' && <p role="status" className="mt-4 flex items-center justify-center gap-2 text-xs text-brand-muted"><LoaderCircle size={15} className="shrink-0 animate-spin" />{tr("รอรับชำระ · เปิดแอปธนาคารแล้วสแกน QR")}</p>}

@@ -7,12 +7,11 @@ import type { AssistantDb, handleMessage } from '../backend/src/ai/service';
 import { buildLineFeatureShortcut, isLineFeatureShortcut } from '../backend/src/services/lineFeatureShortcuts';
 import { LINE_PLAN_CARD_FOLDER, LINE_PLAN_CARD_IMAGES } from '../backend/src/services/linePlanCardImages';
 import { buildLineProPoster, buildLineUpgradeCard, buildLineUpgradeMessages, PLAN_OUTFIT_RATIO, planCardFacts, planCardWords, POSTER_ON, PRO_POSTER, UPGRADE_EVERY_MS, UPGRADE_USED_DAYS, upgradeDecision } from '../backend/src/services/lineUpgrade';
-import { LOCK_FROM } from '../shared/salesSystem';
 import type { UserRow } from '../backend/src/services/lineAssistant';
 import { safeLineDestination } from '../shared/lineDestination';
 import { FIRST_WEEK_MS, inFirstWeek } from '../shared/firstWeek';
 
-// The plans in LINE (ซื้อขาด and Pro since 2027-01-02; owner, 2026-11-16: "เอาโฆษณาแบบพวกการเติมโปรเนี่ยลงในไลน์ด้วยนะ ... ให้มันสมัครง่ายมากขึ้น"; chose
+// The plans in LINE (the free website and Pro since 2027-01-03; owner, 2026-11-16: "เอาโฆษณาแบบพวกการเติมโปรเนี่ยลงในไลน์ด้วยนะ ... ให้มันสมัครง่ายมากขึ้น"; chose
 // "ตอนโทเคนหมด + ในเมนู"). One card, a button per plan into the plans page in LINE; only in replies, at most weekly under answers.
 
 process.env.APP_URL = 'https://krarok.com';
@@ -22,65 +21,53 @@ const NOW = new Date('2026-11-20T05:00:00Z');
 const env = { AI_ENABLED: 'true', AI_ADMINS_ONLY: 'false', GEMINI_API_KEY: 'g' };
 
 const json = (message: unknown) => JSON.stringify(message);
-const buttons = (message: unknown) => [...json(message).matchAll(/"label":"((?:สมัคร|ซื้อขาด|ดูแพ็กเกจ)[^"]*)","uri":"([^"]+)"/g)].map(m => [m[1], decodeURIComponent(m[2])]);
+const buttons = (message: unknown) => [...json(message).matchAll(/"label":"((?:สมัคร|ดูแพ็กเกจ)[^"]*)","uri":"([^"]+)"/g)].map(m => [m[1], decodeURIComponent(m[2])]);
 
-test('the cards (two plans since 2027-01-02): who, name and squirrel; one special box; the same four rows; the price panel', () => {
+test('the cards (the free website and Pro since 2027-01-03): who, name and squirrel; one special box; the same four rows; the price panel', () => {
   // LINE's own words: what goes out when the pictures no longer say the same (below).
   const card = buildLineUpgradeCard('menu', NOW, { pictures: false });
   assert.equal((card as { type: string }).type, 'flex');
   // Two cards side by side, Pro first: LINE is Pro's.
   const bubbles = (card as unknown as { contents: { type: string; contents: { size: string; body: unknown }[] } }).contents;
   assert.equal(bubbles.type, 'carousel');
-  assert.deepEqual(bubbles.contents.map(bubble => (json(bubble).match(/"text":"(Pro|Plus|Free|ซื้อขาด)"/) || [])[1]), ['Pro', 'ซื้อขาด']);
+  assert.deepEqual(bubbles.contents.map(bubble => (json(bubble).match(/"text":"(Pro|Plus|Free|ฟรี|ซื้อขาด)"/) || [])[1]), ['Pro', 'ฟรี']);
   assert.ok(bubbles.contents.every(bubble => bubble.size === 'mega'));
   const value = (bubble: unknown, label: string) => (json(bubble).match(new RegExp(`"text":"${label}"[^}]*\\},\\{"type":"text","text":"([^"]+)"`)) || [])[1];
-  for (const [index, plan] of (['pro', 'web'] as const).entries()) {
+  for (const [index, plan] of (['pro', 'free'] as const).entries()) {
     const text = json(bubbles.contents[index]);
     // Design B (owner, 2026-12-16): a flat member card in the plan's colour, no gradient, no icons.
     assert.doesNotMatch(text, /Gradient/, plan);
     assert.match(text, /"text":"Krarok Member"/, plan);
-    assert.match(text, new RegExp(`"backgroundColor":"${{ pro: '#141110', web: '#C24A16' }[plan]}"`), plan);
+    assert.match(text, new RegExp(`"backgroundColor":"${{ pro: '#141110', free: '#C24A16' }[plan]}"`), plan);
     // เลขากระรอก in its outfit (the app's own pictures, never redrawn).
-    const outfit = { pro: 'pro', web: 'plus' }[plan];
-    assert.ok(text.includes(`"url":"https://krarok.com/plans/squirrel-${outfit}-v2.png"`), plan);
+    assert.ok(text.includes(`"url":"https://krarok.com/plans/squirrel-${plan}-v2.png"`), plan);
     assert.ok(text.includes(`"aspectRatio":"${PLAN_OUTFIT_RATIO}"`), plan);
-    const size = statSync(new URL(`../frontend/public/plans/squirrel-${outfit}-v2.png`, import.meta.url)).size;
+    const size = statSync(new URL(`../frontend/public/plans/squirrel-${plan}-v2.png`, import.meta.url)).size;
     assert.ok(size > 10_000 && size < 1_000_000, plan);
     assert.doesNotMatch(text, /"text":"[✓✕]"/, plan);
   }
-  // Said on the card itself: LINE and เลขา are not in ซื้อขาด (owner: "ซื้อขาดไม่รวม").
+  // Said on the card itself: LINE and เลขา are not in the free website, except for those who were here first.
   assert.deepEqual(bubbles.contents.map(bubble => value(bubble, 'บอร์ดงานและปฏิทินบนเว็บ')), ['ได้', 'ได้']);
   assert.deepEqual(bubbles.contents.map(bubble => value(bubble, 'เชื่อม Google Sheets')), ['ได้', 'ได้']);
   assert.deepEqual(bubbles.contents.map(bubble => value(bubble, 'ใช้ผ่าน LINE')), ['ได้', 'ไม่รวม']);
   assert.deepEqual(bubbles.contents.map(bubble => value(bubble, 'คุยกับเลขา อ่านบิล')), ['ได้', 'ไม่รวม']);
   assert.match(json(bubbles.contents[0]), /"text":"ใช้ใน LINE ได้"/);
-  assert.match(json(bubbles.contents[0]), /เลิก Pro แล้วยังใช้บนเว็บต่อได้/);
-  assert.match(json(bubbles.contents[1]), /"text":"ใช้บนเว็บเท่านั้น"/);
+  assert.match(json(bubbles.contents[0]), /เลิก Pro แล้วยังใช้บนเว็บต่อได้ฟรี/);
+  assert.match(json(bubbles.contents[1]), /บัญชีที่เปิดก่อน 3 ม\.ค\. 2570 ยังใช้ LINE และเลขาได้ฟรีตามเดิม/);
   // Never tokens, never ทวง, never นำเข้า, and Plus is not sold.
-  assert.doesNotMatch(json(card), /โทเคน|ทวง|นำเข้า|Plus/);
-  assert.match(json(card), /ราคายังไม่รวมค่าธรรมเนียมชำระเงิน/);
+  assert.doesNotMatch(json(card), /โทเคน|ทวง|นำเข้า|Plus|ซื้อขาด|ค่าธรรมเนียม/);
+  // Paid by scanning, no card, nothing added (owner, 2027-01-03).
+  assert.match(json(bubbles.contents[0]), /สแกนจ่ายทีละเดือนได้ ไม่ต้องผูกบัตร/);
   assert.match(json(bubbles.contents[0]), /"text":"฿169"/);
   assert.match(json(bubbles.contents[0]), /"text":"\/เดือน"/);
   assert.match(json(bubbles.contents[0]), /"text":"ตกวันละไม่ถึง ฿6"/);
-  assert.match(json(bubbles.contents[1]), /"text":"ครั้งเดียว"/);
+  assert.match(json(bubbles.contents[1]), /"text":"฿0"/);
   const link = (label: string) => buttons(card).find(([name]) => name === label)?.[1].replace(/^https:\/\/liff\.line\.me\/[^?]+\?openPath=/, '');
   assert.equal(link('สมัคร Pro'), '/plans?tier=pro&from=line');
-  assert.equal(link('ซื้อขาด'), '/plans?tier=web&from=line');
+  assert.equal(link('ดูแพ็กเกจ'), '/plans?tier=free&from=line');
   // The plans page is a LINE destination, with only what is sold kept.
-  assert.equal(safeLineDestination('/plans?tier=web'), '/plans?tier=web&from=line');
+  assert.equal(safeLineDestination('/plans?tier=free'), '/plans?tier=free&from=line');
   assert.equal(safeLineDestination('/plans?tier=plus'), '/plans?from=line');
-});
-
-// Owner, 2027-01-02: "ขีดค่าเลข 99 บาทแล้วก็นับ 1 อาทิตย์ ... ยอด 69 บาทก็จะกลายเป็นยอด 99".
-test('ซื้อขาด is ฿69 with ฿99 crossed out until the end of 10 January, and ฿99 from the next minute', () => {
-  const web = (at: string) => json((buildLineUpgradeCard('menu', new Date(at), { pictures: false }) as unknown as { contents: { contents: unknown[] } }).contents.contents[1]);
-  const sale = web('2027-01-10T23:59:00+07:00');
-  assert.match(sale, /"text":"฿69"/);
-  assert.match(sale, /"text":"฿99"[^}]*line-through/);
-  assert.match(sale, /"text":"ราคานี้ถึง 10 ม\.ค\. 2570"/);
-  const after = web('2027-01-11T00:00:00+07:00');
-  assert.match(after, /"text":"฿99"/);
-  assert.doesNotMatch(after, /฿69|line-through/);
 });
 
 // Owner, 2026-12-14: "อยากได้ฟอนต์ของเรา ... เรียบหรูมากกว่า". LINE writes words in the phone's font, so each card is a picture
@@ -89,8 +76,7 @@ test('the cards are pictures in our typeface, saying today\'s prices and limits;
   const now = new Date();
   const facts = planCardFacts(now);
   const pictureOf = (fact: (typeof facts)[number]) => LINE_PLAN_CARD_IMAGES.find(picture => picture.words === planCardWords(fact));
-  // Today's, and ซื้อขาด's after the sale: the picture changes at midnight without a release.
-  for (const fact of [...facts, ...planCardFacts(new Date(Math.max(Date.now(), LOCK_FROM)))]) {
+  for (const fact of facts) {
     const picture = pictureOf(fact);
     // Fails when a price, limit or word changed: run scripts/render-line-plan-cards.mts (LINE's words go out meanwhile).
     assert.ok(picture, `${fact.plan}: the picture is stale, run npx tsx scripts/render-line-plan-cards.mts`);
@@ -105,19 +91,19 @@ test('the cards are pictures in our typeface, saying today\'s prices and limits;
   assert.deepEqual(bubbles.map(bubble => bubble.hero.url), facts.map(fact => `https://krarok.com${LINE_PLAN_CARD_FOLDER}/${pictureOf(fact)!.file}`));
   assert.ok(bubbles.every(bubble => bubble.size === 'mega' && !bubble.body));
   assert.deepEqual(bubbles.map(bubble => decodeURIComponent(bubble.hero.action.uri).replace(/^https:\/\/liff\.line\.me\/[^?]+\?openPath=/, '')),
-    ['/plans?tier=pro&from=line', '/plans?tier=web&from=line']);
+    ['/plans?tier=pro&from=line', '/plans?tier=free&from=line']);
   assert.equal(bubbles[0].hero.aspectRatio, `900:${pictureOf(facts[0])!.height}`);
   // The words still reach the chat list and notifications.
-  assert.match((card as { altText: string }).altText, /ซื้อขาด ฿(69|99) หรือ Pro ฿169\/เดือน/);
+  assert.match((card as { altText: string }).altText, /ใช้บนเว็บฟรี หรือ Pro ฿169\/เดือน/);
   // A picture that says something else is never sent: LINE's own words go instead.
   const stale = buildLineUpgradeCard('menu', new Date('2026-11-01T05:00:00Z'));
   assert.match(json(stale), /"text":"ใช้ผ่าน LINE"/);
 });
 
 test('typing แพ็กเกจ (or pressing it in เมนูเพิ่มเติม) shows the card; เมนูเพิ่มเติม has the button', () => {
-  for (const word of ['แพ็กเกจ', 'ซื้อขาด', 'สมัคร Pro', 'สมัครPlus', 'อัปเกรด', 'สมัครสมาชิก']) {
+  for (const word of ['แพ็กเกจ', 'สมัคร Pro', 'สมัครPlus', 'อัปเกรด', 'สมัครสมาชิก']) {
     assert.equal(isLineFeatureShortcut(word), true, word);
-    assert.match(json(buildLineFeatureShortcut(word, [], NOW)), /ซื้อขาด ฿/, word);
+    assert.match(json(buildLineFeatureShortcut(word, [], NOW)), /ใช้บนเว็บฟรี หรือ Pro ฿/, word);
   }
   assert.match(json(buildLineFeatureShortcut('เมนูเพิ่มเติม', [], NOW)), /"label":"แพ็กเกจ","text":"ดูแพ็กเกจ"/);
 });
@@ -126,7 +112,7 @@ test('asked in a sentence ("การ์ดแพ็กเกจ", "แพ็ก
   for (const word of ['การ์ดแพ็กเกจ', 'ขอการ์ดแพ็กเกจหน่อยครับ', 'แพ็กเกจมีอะไรบ้าง', 'มีแพ็คเกจอะไรบ้าง', 'แพ็กเกจราคาเท่าไหร่', 'ราคา', 'ดูราคา',
     'Pro', 'โปร', 'pro ราคาเท่าไหร่', 'โปรกับพลัสต่างกันยังไง', 'แพ็กเกจทั้งหมด', 'เมนูแพ็กเกจ', 'อยากได้ Pro']) {
     assert.equal(isLineFeatureShortcut(word), true, word);
-    assert.match(json(buildLineFeatureShortcut(word, [], NOW)), /ซื้อขาด ฿/, word);
+    assert.match(json(buildLineFeatureShortcut(word, [], NOW)), /ใช้บนเว็บฟรี หรือ Pro ฿/, word);
   }
   for (const word of ['ค่าแพ็กเกจเน็ต 599', 'ค่าแพ็คเกจมือถือ', 'แพ็กเกจถ่ายรูปรับปริญญา', 'โปรโมชั่น', 'โปรเจกต์ลูกค้าเอ', 'โปรแกรมนี้ใช้ยังไง',
     'งานโปรดักชั่นเอ', 'Pro ของฉันหมดเมื่อไหร่', 'ยกเลิกแพ็กเกจ', 'ตอนนี้ใช้แพ็กเกจอะไรอยู่', 'สมัคร', 'approve']) {
@@ -148,13 +134,13 @@ function answer(plan: 'trial' | 'pro' | 'lapsed', opts: { due?: boolean; left?: 
 
 test('under an answer: once a week for an account without a paid plan; never for a paid plan', async () => {
   const weekly = await answer('trial', { due: true });
-  assert.match(json(weekly.result.messages.at(-1)), /"altText":"แพ็กเกจของ Krarok · ซื้อขาด/);
+  assert.match(json(weekly.result.messages.at(-1)), /"altText":"แพ็กเกจของ Krarok · ใช้บนเว็บฟรี/);
   assert.deepEqual(weekly.marked, ['shown']);
   const notDue = await answer('trial', { due: false });
-  assert.doesNotMatch(json(notDue.result.messages), /ซื้อขาด ฿/);
+  assert.doesNotMatch(json(notDue.result.messages), /ใช้บนเว็บฟรี หรือ Pro ฿/);
   assert.deepEqual(notDue.marked, []);
   const paid = await answer('pro', { due: true });
-  assert.doesNotMatch(json(paid.result.messages), /ซื้อขาด ฿/, 'Plus and Pro members never get it');
+  assert.doesNotMatch(json(paid.result.messages), /ใช้บนเว็บฟรี หรือ Pro ฿/, 'Plus and Pro members never get it');
   assert.ok(UPGRADE_EVERY_MS === 7 * 86_400_000);
 });
 
@@ -236,7 +222,7 @@ test('the Pro poster: the app\'s own invitation as one picture, tapped (or its b
   assert.equal(poster.contents.hero.aspectRatio, PRO_POSTER.ratio);
   assert.match(decodeURIComponent(poster.contents.hero.action.uri), /openPath=\/plans\?tier=pro&from=line/);
   assert.match(json(poster.contents.footer), /"label":"สมัคร Pro ฿169\/เดือน"/);
-  assert.match(json(poster.contents.footer), /ราคายังไม่รวมค่าธรรมเนียมชำระเงิน/);
+  assert.match(json(poster.contents.footer), /สแกนจ่ายทีละเดือนได้ ไม่ต้องผูกบัตร/);
   assert.match(poster.altText, /วันละไม่ถึง ฿6/);
   // The picture says ฿169: at another price (the ฿159 sale before 16 Nov 2569 03:00) it is not sent, the plans come alone.
   assert.equal(buildLineProPoster(new Date('2026-11-15T19:00:00Z')), null);
@@ -270,7 +256,7 @@ test('เลขา\'s link to the plans page comes in LINE as the Pro poster and
       plan: async () => ({ plan, email: null, ...(plan === 'trial' ? { tokens: 100, free: true } : {}) }) as never,
       rateLimit: async () => undefined, consented: async () => true, upgradeDue: async () => true, markUpgrade: async () => undefined,
     });
-    const kinds = result!.messages.map(message => (json(message).includes('pro-kv-v1') ? 'poster' : /ซื้อขาด ฿/.test(json(message)) ? 'plans' : message.type));
+    const kinds = result!.messages.map(message => (json(message).includes('pro-kv-v1') ? 'poster' : /ใช้บนเว็บฟรี หรือ Pro ฿/.test(json(message)) ? 'plans' : message.type));
     assert.deepEqual(kinds, POSTER_ON ? ['text', 'poster', 'plans'] : ['text', 'plans'], plan);
     assert.doesNotMatch(json(result!.messages), /เปิดหน้าในแอป/, plan);
   }
@@ -285,7 +271,7 @@ test('past the month\'s bills, LINE answers with the plan cards under the refusa
     plan: async () => ({ plan: 'trial', email: null, tokens: 100, free: true }) as never,
     rateLimit: async () => undefined, consented: async () => true, upgradeDue: async () => true, markUpgrade: async () => undefined,
   });
-  const kinds = result!.messages.map(message => (json(message).includes('pro-kv-v1') ? 'poster' : /ซื้อขาด ฿/.test(json(message)) ? 'plans' : message.type));
+  const kinds = result!.messages.map(message => (json(message).includes('pro-kv-v1') ? 'poster' : /ใช้บนเว็บฟรี หรือ Pro ฿/.test(json(message)) ? 'plans' : message.type));
   assert.equal(kinds[0], 'text');
   assert.ok(kinds.includes('plans'));
 });

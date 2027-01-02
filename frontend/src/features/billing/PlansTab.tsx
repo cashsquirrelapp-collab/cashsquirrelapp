@@ -2,25 +2,24 @@ import { uiPrimaryButton } from '../../components/ui/uiStyles';
 import PageHeader from '../../components/ui/PageHeader';
 import React from 'react';
 import { useReducedMotion } from 'motion/react';
-import { AlarmClock, BarChart3, BellRing, Calculator, Check, ChevronDown, ChevronRight, Clock3, FileSpreadsheet, FileText, FolderOpen, KanbanSquare, Layers, MessageCircle, Minus, NotebookPen, QrCode, Receipt, Undo2 } from 'lucide-react';
+import { AlarmClock, BarChart3, BellRing, Calculator, Check, ChevronDown, ChevronRight, Clock3, CreditCard, FileSpreadsheet, FileText, FolderOpen, KanbanSquare, Layers, MessageCircle, Minus, NotebookPen, QrCode, Receipt } from 'lucide-react';
 import './plans.css';
 import { dateLocale } from '../../utils';
 import { useLanguage } from '../../i18n/LanguageContext';
-import { PRO_CHECKOUT_OPEN, formatBaht, proPriceDetails } from '../../../../shared/proPricing';
+import { PRO_CHECKOUT_OPEN, PRO_MONTH_FLAT, formatBaht, proPriceDetails } from '../../../../shared/proPricing';
 import { paidTierOfPlan, type PaidTier } from '../../../../shared/plans';
 import { PLAN_COMPARE, PLAN_PITCH, SOLD_PLANS, type CompareValue, type SoldPlan } from '../../../../shared/planPitch';
-import { LICENCE_PRICES, LOCK_DAY, LOCKED_TEXT, lockStarted } from '../../../../shared/salesSystem';
 import { leftBehindSubscription } from '../../../../shared/leftBehindSubscription';
-import { LicenceCountdown, promoDay, useLicenceSale } from './promoNotice';
 import { exampleOfLine } from './planExamples';
 import { MobileSheet } from '../mobile/MobileHome';
+import { keep } from '../marketing/v7/keep';
 
 import { tr } from '../../i18n/tr';
 // The example window for a plan line, loaded on the first press (it carries the landing's example pictures).
 const PlanFeaturePeek = React.lazy(() => import('./PlanFeaturePeek'));
-// What is sold (owner, 2027-01-02, shared/salesSystem.ts): ซื้อขาด, paid once for the website, and Pro by the month with LINE and
-// เลขา. Two cards side by side, ฿99 struck beside the first week's ฿69 with the days counting down, what ซื้อขาด does not have
-// said on its card above the buttons, and one table behind a button. Every line comes from shared/planPitch.ts, as in LINE.
+// Owner, 2027-01-03 (shared/salesSystem.ts): the website is free and Pro, ฿169 a month, is the one thing sold, with LINE and
+// เลขา. Two cards side by side; the free one says what it leaves out. Pro is paid by scanning a QR with no card at all (the first
+// button), or by card. Every line comes from shared/planPitch.ts, as in LINE and on the landing.
 
 interface PlansTabProps {
   /** Phones: the cards side by side to swipe, one phone screen each, under the app's own header. */
@@ -29,8 +28,12 @@ interface PlansTabProps {
   isPaidActive: boolean;
   isInFreeTrial: boolean;
   trialEndsAt: Date | null;
-  /** Paid once already, for ซื้อขาด or any plan; null while it cannot be read. */
-  licence: boolean | null;
+  /** A free account from before 3 Jan 2570: it keeps LINE and เลขา (shared/salesSystem.ts keepsLine). */
+  keepsLine?: boolean;
+  /** What a month of Pro is charged now, in baht, from the server (backend/src/services/proMonthPrice.ts). */
+  proMonth: number;
+  /** This month's bills and slips read by เลขา (GET /api/assistant?bills=1); limit null on Pro. */
+  billUsage?: { used: number; limit: number | null } | null;
   subscription: {
     status: 'free' | 'incomplete' | 'incomplete_expired' | 'active' | 'trialing' | 'past_due' | 'canceled' | 'unpaid' | 'paused';
     plan: string | null;
@@ -45,7 +48,6 @@ interface PlansTabProps {
   /** Pro by card (also: the subscription's own page, and sign-up for a guest). */
   onUpgrade: () => void;
   onPromptPay: () => void;
-  onBuyLicence: (method: 'card' | 'promptpay') => void;
   onStopAutoRenewal?: () => void;
   onResumeAutoRenewal?: () => void;
   billingBusy: boolean;
@@ -55,13 +57,13 @@ interface PlansTabProps {
 type Icon = React.ComponentType<{ size?: number; strokeWidth?: number }>;
 /** The picture beside each line of a plan card, in the order of its lines ("ทุกอย่างใน … และ" first on Pro). */
 const LINE_ICONS: Record<SoldPlan, Icon[]> = {
-  web: [KanbanSquare, NotebookPen, FileSpreadsheet, FileText, BellRing, FolderOpen],
-  pro: [Layers, MessageCircle, AlarmClock, Receipt, BarChart3, Calculator, FolderOpen, Undo2],
+  free: [KanbanSquare, NotebookPen, FileSpreadsheet, FileText, BellRing, FolderOpen],
+  pro: [Layers, MessageCircle, AlarmClock, Receipt, FileText, BarChart3, Calculator, FolderOpen],
 };
-/** The drawn outfits of เลขากระรอก (never redrawn): ซื้อขาด wears the white shirt, Pro the suit. */
-const OUTFIT: Record<SoldPlan, string> = { web: '/plans/outfit-plus-v1.png', pro: '/plans/outfit-pro-v1.png' };
+/** The drawn outfits of เลขากระรอก (never redrawn): free wears its everyday one, Pro the suit. */
+const OUTFIT: Record<SoldPlan, string> = { free: '/plans/outfit-free-v1.png', pro: '/plans/outfit-pro-v1.png' };
 /** The lines a phone card shows before its details button: the first in bold, then one or two. */
-const PHONE_LINES: Record<SoldPlan, number[]> = { web: [0, 2], pro: [1, 2, 7] };
+const PHONE_LINES: Record<SoldPlan, number[]> = { free: [0, 2], pro: [1, 2, 3] };
 
 /** A plan's lines on its card: "ทุกอย่างใน … และ" first on Pro, then what it gives. */
 const pitchLines = (plan: SoldPlan): string[] => {
@@ -71,15 +73,14 @@ const pitchLines = (plan: SoldPlan): string[] => {
 const withoutLines = (plan: SoldPlan): string[] => (PLAN_PITCH[plan].without ?? []).map(line => tr(line.text, ...line.args));
 /** The example a card line opens; "ทุกอย่างใน … และ" has none. */
 const exampleAt = (plan: SoldPlan, line: number) => exampleOfLine(plan, PLAN_PITCH[plan].from ? line - 1 : line);
-const planName = (plan: SoldPlan) => (plan === 'pro' ? 'Pro' : tr('ซื้อขาด'));
+const planName = (plan: SoldPlan) => (plan === 'pro' ? 'Pro' : tr('ฟรี'));
 
 export const PlansTab: React.FC<PlansTabProps> = ({
-  phone = false, isGuestPreview, isPaidActive, isInFreeTrial, trialEndsAt, licence, subscription,
-  onUpgrade, onPromptPay, onBuyLicence, onStopAutoRenewal, onResumeAutoRenewal, billingBusy, checkoutReady = false,
+  phone = false, isGuestPreview, isPaidActive, isInFreeTrial, trialEndsAt, keepsLine = false, proMonth, billUsage = null, subscription,
+  onUpgrade, onPromptPay, onStopAutoRenewal, onResumeAutoRenewal, billingBusy, checkoutReady = false,
 }) => {
   const { t } = useLanguage();
   const reduceMotion = useReducedMotion();
-  const onSale = useLicenceSale();
   const isProBanned = subscription?.plan === 'admin_revoked';
   const isAdminGrant = subscription?.plan === 'admin_grant';
   // Owner, 2026-12-08: a subscription left behind (not renewing, no paid time) sells like none, card and QR again,
@@ -97,13 +98,15 @@ export const PlansTab: React.FC<PlansTabProps> = ({
   // The paid plan this account has now (an owner's grant is Pro); Plus is not sold any more, its members keep theirs.
   const memberTier: PaidTier | null = isPaidActive ? (isAdminGrant ? 'pro' : paidTierOfPlan(subscription?.plan)) : null;
   const canBuyPro = !isAdminGrant && !hasPreservedPaidAccess;
-  const bought = licence === true;
-  // From LINE's plan cards (?tier=web|pro): the one pressed is brought into view. Plus in an older card is Pro's card now.
+  // Without a plan: the free website is this account's plan now.
+  const onFree = !isGuestPreview && !memberTier && !isInFreeTrial;
+  const keeper = onFree && keepsLine;
+  // From LINE's plan cards (?tier=free|pro): the one pressed is brought into view. Plus in an older card is Pro's card now.
   React.useEffect(() => {
     let asked: string | null = null;
     try { asked = new URLSearchParams(window.location.search).get('tier'); } catch { /* none */ }
     const plan = asked === 'plus' ? 'pro' : asked;
-    if (plan !== 'web' && plan !== 'pro') return;
+    if (plan !== 'free' && plan !== 'pro') return;
     const card = document.querySelector(`[data-testid="${plan}-card"]`);
     if (card && 'scrollIntoView' in card) (card as HTMLElement).scrollIntoView({ block: 'center', inline: 'center' });
   }, []);
@@ -126,13 +129,11 @@ export const PlansTab: React.FC<PlansTabProps> = ({
     : hasOpenManagedSubscription
     ? t('plans.statusManageRequired')
     : isInFreeTrial && trialEndsAt
-    ? (bought ? tr('ทดลอง Pro ฟรีถึง {0} หลังจากนั้นใช้บนเว็บต่อได้ตลอด', day(trialEndsAt)) : tr('ทดลอง Pro ฟรีถึง {0} หลังจากนั้นเลือกซื้อขาดหรือสมัคร Pro', day(trialEndsAt)))
-    : bought
-    ? tr('ซื้อขาดแล้ว ใช้บนเว็บได้ตลอด')
-    : licence === false && !isProBanned
-    ? (lockStarted() ? tr(LOCKED_TEXT) : tr('ตั้งแต่ {0} บัญชีที่ยังไม่ชำระเปิดดูข้อมูลเดิมได้ แต่เพิ่มรายการใหม่ไม่ได้', promoDay(LOCK_DAY)))
+    ? tr('ทดลอง Pro ฟรีถึง {0} หลังจากนั้นใช้บนเว็บต่อได้ฟรี', day(trialEndsAt))
+    : onFree && !isProBanned
+    ? (keeper ? tr('ใช้ Krarok ได้ฟรี รวมถึง LINE และเลขาตามเดิม') : tr('ใช้ Krarok บนเว็บได้ฟรี LINE และเลขาอยู่ในแพ็กเกจ Pro'))
     : null);
-  const statusChip = isGuestPreview ? t('plans.guestPreviewBadge') : memberTier === 'plus' ? 'Plus' : isPaidActive ? 'Pro' : isInFreeTrial ? tr('ทดลอง Pro') : bought ? tr('ซื้อขาด') : null;
+  const statusChip = isGuestPreview ? t('plans.guestPreviewBadge') : memberTier === 'plus' ? 'Plus' : isPaidActive ? 'Pro' : isInFreeTrial ? tr('ทดลอง Pro') : onFree ? tr('ฟรี') : null;
 
   const primary = `${uiPrimaryButton} plan-press w-full`;
   const quiet = 'w-full rounded-xl border border-brand-border p-3 text-sm text-brand-muted';
@@ -150,43 +151,37 @@ export const PlansTab: React.FC<PlansTabProps> = ({
     <button type="button" disabled className="plan-cta-closed"><Clock3 className="h-4 w-4" strokeWidth={1.75} aria-hidden />{t('plans.periodOpensSoon')}</button>
     <p className="text-center text-[12px] leading-relaxed text-brand-muted" data-testid="checkout-not-open">{t('plans.checkoutNotOpen')}</p>
   </>;
-  // No price on the buttons: the card and QR dialogs show the fee and the amount to pay before anything is charged.
-  const payButtons = (label: string, card: () => void, qr: () => void, qrLabel: string) => <>
-    <button type="button" disabled={billingBusy} onClick={card} className="pf-cta plan-press"><span aria-hidden="true" className="pf-cta-shine" /><span className="relative">{billingBusy ? t('plans.loadingCta') : label}</span></button>
-    <button type="button" disabled={billingBusy} onClick={qr} className="pf-qr plan-press"><QrCode className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden />{billingBusy ? t('plans.loadingCta') : qrLabel}</button>
+  // Scanning a QR comes first and needs no card (owner, 2027-01-03: "สแกนจ่ายได้เลย ... ไม่ต้องผูกบัตรเครดิต"); a card is the second way.
+  const payButtons = <>
+    <button type="button" disabled={billingBusy} onClick={onPromptPay} className="pf-cta plan-press"><span aria-hidden="true" className="pf-cta-shine" /><span className="relative inline-flex items-center justify-center gap-2">{billingBusy ? t('plans.loadingCta') : <><QrCode className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden />{tr('สแกนจ่าย {0}', formatBaht(proMonth))}</>}</span></button>
+    <button type="button" disabled={billingBusy} onClick={onUpgrade} className="pf-qr plan-press"><CreditCard className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden />{billingBusy ? t('plans.loadingCta') : tr('จ่ายด้วยบัตร')}</button>
   </>;
   const actionsOf = (plan: SoldPlan) => {
-    if (isProBanned) return <p role="status" className="rounded-xl border border-red-300/30 p-3 text-sm text-red-600 dark:text-red-300">{t('plans.proBanned')}</p>;
-    if (plan === 'web') {
-      if (memberTier) return note(tr('{0} ได้สิทธิ์ซื้อขาดไปด้วยแล้ว ไม่ต้องจ่ายเพิ่ม', memberTier === 'pro' ? 'Pro' : 'Plus'));
-      if (bought) return <span className="pf-tier-now" data-testid="web-bought"><Check size={17} strokeWidth={2.6} aria-hidden />{tr('ซื้อขาดแล้ว')}</span>;
-      if (hasOpenManagedSubscription) return note(tr('มีการสมัครที่ยังไม่เสร็จ จัดการได้ที่การ์ด Pro'));
+    if (plan === 'free') {
       if (isGuestPreview) return <button type="button" onClick={onUpgrade} disabled={billingBusy} className={primary}>{t('plans.guestCreateAccountCta')}</button>;
-      return checkoutReady ? payButtons(tr('ซื้อขาดด้วยบัตร'), () => onBuyLicence('card'), () => onBuyLicence('promptpay'), tr('ซื้อขาดด้วยพร้อมเพย์ QR')) : closed;
+      if (onFree) return <span className="pf-tier-now" data-testid="free-now"><Check size={17} strokeWidth={2.6} aria-hidden />{t('plans.currentPlan')}</span>;
+      return note(memberTier ? tr('รวมอยู่ในแพ็กเกจที่ใช้อยู่แล้ว') : tr('ใช้ต่อได้ฟรีเมื่อครบช่วงทดลอง'));
     }
+    if (isProBanned) return <p role="status" className="rounded-xl border border-red-300/30 p-3 text-sm text-red-600 dark:text-red-300">{t('plans.proBanned')}</p>;
     if (memberTier === 'plus') return note(tr('ตอนนี้ใช้ Plus อยู่ เปลี่ยนเป็น Pro ได้เมื่อรอบที่ชำระแล้วสิ้นสุด'));
     if (!canBuyPro) return <span className="pf-tier-now">{t('plans.currentPlan')}</span>;
     if (hasOpenManagedSubscription) return manage();
     if (isGuestPreview) return <button type="button" onClick={onUpgrade} disabled={billingBusy} className={primary}>{t('plans.guestCreateAccountCta')}</button>;
-    return checkoutReady && PRO_CHECKOUT_OPEN.month ? payButtons(tr('สมัคร Pro'), onUpgrade, onPromptPay, tr('จ่ายทีละเดือนด้วยพร้อมเพย์ QR')) : closed;
+    return checkoutReady && PRO_CHECKOUT_OPEN.month ? payButtons : closed;
   };
 
-  const licencePrice = onSale ? LICENCE_PRICES.sale : LICENCE_PRICES.regular;
   const cards = SOLD_PLANS.map(id => ({
-    id, name: planName(id), lead: tr(PLAN_PITCH[id].lead), lines: pitchLines(id), without: withoutLines(id),
-    badge: id === 'web' ? tr('จ่ายครั้งเดียว') : tr('แนะนำ'),
-    price: id === 'web' ? licencePrice.price : proPriceDetails('month').price,
-    per: id === 'web' ? tr('ครั้งเดียว') : t('plans.monthPerShort'),
-    current: id === 'pro' ? memberTier === 'pro' : bought && !memberTier,
+    id, name: planName(id), lead: tr(PLAN_PITCH[id].lead), lines: pitchLines(id),
+    // An account that keeps LINE reads that it does, instead of what the free website leaves out for new ones.
+    without: id === 'free' && keeper ? [] : withoutLines(id),
+    badge: id === 'free' ? tr('ไม่มีค่าใช้จ่าย') : tr('แนะนำ'),
+    price: id === 'free' ? 0 : proPriceDetails('month').price,
+    per: t('plans.monthPerShort'),
+    current: id === 'pro' ? memberTier === 'pro' : onFree,
   }));
   type Card = (typeof cards)[number];
-  // ฿99 struck beside ฿69 and the week counting down (owner, 2027-01-02); both leave by themselves when the week ends.
-  const deal = (card: Card, save: string) => card.id === 'web' && onSale && <>
-    <s className="plan-was"><span className="sr-only">{t('plans.regularPrice')} </span>{formatBaht(LICENCE_PRICES.regular.price)}</s>
-    <span className={save}>{tr('ลด {0}', formatBaht(LICENCE_PRICES.regular.price - LICENCE_PRICES.sale.price))}</span>
-  </>;
   const without = (card: Card) => card.without.length > 0 && (
-    <ul className="pf-without" data-testid={`${card.id}-without`}>{card.without.map(line => <li key={line}><Minus size={15} strokeWidth={2.4} aria-hidden /><span>{line}</span></li>)}</ul>
+    <ul className="pf-without" data-testid={`${card.id}-without`}>{card.without.map(line => <li key={line}><Minus size={15} strokeWidth={2.4} aria-hidden /><span>{keep(line)}</span></li>)}</ul>
   );
 
   const [compareOpen, setCompareOpen] = React.useState(false);
@@ -209,7 +204,7 @@ export const PlansTab: React.FC<PlansTabProps> = ({
   const fullList = (card: Card) => card.lines.map((line, index) => {
     const LineIcon = LINE_ICONS[card.id][index] ?? Check;
     return <li key={line} className={index === 0 && PLAN_PITCH[card.id].from ? 'is-lead' : undefined}>
-      {peekable(card.id, index, <><span className="pf-tier-icon" aria-hidden="true"><LineIcon size={16} strokeWidth={2.2} /></span><span className="pf-peek-text">{line}</span></>)}
+      {peekable(card.id, index, <><span className="pf-tier-icon" aria-hidden="true"><LineIcon size={16} strokeWidth={2.2} /></span><span className="pf-peek-text">{keep(line)}</span></>)}
     </li>;
   });
   const selling = checkoutReady && !isProBanned && !isGuestPreview && !memberTier && !hasOpenManagedSubscription && canBuyPro;
@@ -228,6 +223,10 @@ export const PlansTab: React.FC<PlansTabProps> = ({
             {statusChip && <span className={`pf-status-chip ${isPaidActive ? 'is-pro' : ''}`}>{statusChip}</span>}
             <span className="min-w-0">{statusText}</span>
           </p>
+        )}
+        {/* Plans that count the bills say how many this month has taken (owner, 2026-12-04): an older free account and Plus. */}
+        {(keeper || memberTier === 'plus') && billUsage && billUsage.limit !== null && (
+          <p className="pf-usage" data-testid="bill-usage">{tr('เลขาอ่านบิลให้แล้ว {0} จาก {1} ใบในเดือนนี้', Math.min(billUsage.used, billUsage.limit), billUsage.limit)}</p>
         )}
         {memberTier === 'plus' && hasOpenManagedSubscription && <div className="pf-plus-manage" data-testid="plus-actions">{manage()}</div>}
       </section>
@@ -255,18 +254,16 @@ export const PlansTab: React.FC<PlansTabProps> = ({
                         <span className="plan-figure pf-pcard-figure"><span className="pf-currency">{tr('฿')}</span>{card.price.toLocaleString('en-US')}</span>
                         <span className="plan-per">{card.per}</span>
                       </p>
-                      {deal(card, 'pf-pcard-save') && <p className="pf-pcard-deal" data-testid={`${card.id}-deal`}>{deal(card, 'pf-pcard-save')}</p>}
                     </div>
                   </div>
                   <img className={`pf-pcard-char is-${card.id}`} src={OUTFIT[card.id]} alt="" aria-hidden="true" width={520} height={515} decoding="async" />
-                  {card.id === 'web' && onSale && <LicenceCountdown className="pf-pcard-count" />}
                 </div>
                 <ul className="pf-pcard-checks">
                   {PHONE_LINES[card.id].map((line, index) => {
                     const LineIcon = LINE_ICONS[card.id][line];
                     return <li key={line} className={index === 0 ? 'is-key' : undefined}>{peekable(card.id, line, <>
                       {index === 0 ? <span className="pf-pcard-key-icon" aria-hidden="true"><LineIcon size={15} strokeWidth={2.3} /></span> : <span className="pf-pcard-tick" aria-hidden="true"><Check size={13} strokeWidth={3} /></span>}
-                      <span className="pf-pcard-line">{card.lines[line]}</span></>)}</li>;
+                      <span className="pf-pcard-line">{keep(card.lines[line])}</span></>)}</li>;
                   })}
                 </ul>
                 {without(card)}
@@ -278,7 +275,7 @@ export const PlansTab: React.FC<PlansTabProps> = ({
             ))}
           </div>
           {cards.filter(card => card.id === details).map(card => (
-            <MobileSheet key={card.id} title={card.id === 'web' ? tr('ซื้อขาดได้อะไรบ้าง') : tr('แพ็กเกจ {0} ได้อะไรบ้าง', card.name)} onClose={() => setDetails(null)}>
+            <MobileSheet key={card.id} title={card.id === 'free' ? tr('แบบฟรีได้อะไรบ้าง') : tr('แพ็กเกจ {0} ได้อะไรบ้าง', card.name)} onClose={() => setDetails(null)}>
               <div className={`pf-sheet is-${card.id}`}>
                 {/* Each line with its example (owner, 2026-12-08); the example opens over the sheet and closes back to it. */}
                 <p className="pf-sheet-label">{tr('กดแต่ละข้อเพื่อดูตัวอย่าง')}</p>
@@ -315,8 +312,6 @@ export const PlansTab: React.FC<PlansTabProps> = ({
                     <span className="plan-figure pf-tier-figure"><span className="pf-currency">{tr('฿')}</span>{card.price.toLocaleString('en-US')}</span>
                     <span className="plan-per">{card.per}</span>
                   </p>
-                  {deal(card, 'pf-save') && <div className="pf-tier-deal" data-testid={`${card.id}-deal`}>{deal(card, 'pf-save')}</div>}
-                  {card.id === 'web' && onSale && <LicenceCountdown className="mt-3" />}
                 </div>
               </div>
               <ul className="pf-tier-list">{fullList(card)}</ul>
@@ -326,18 +321,18 @@ export const PlansTab: React.FC<PlansTabProps> = ({
           ))}
         </section>
       )}
-      {selling && <p className="pf-terms pf-terms-wide">{tr('ราคายังไม่รวมค่าธรรมเนียมชำระเงิน ยอดที่ต้องจ่ายจริงแสดงก่อนกดจ่ายทุกครั้ง')}<br />{tr('Pro ด้วยบัตร ต่ออายุทุกเดือนเมื่อติ๊กยินยอม ปิดได้ทุกเมื่อ')}</p>}
+      {selling && <p className="pf-terms pf-terms-wide">{proMonth === PRO_MONTH_FLAT.total ? tr('จ่าย {0} เท่าที่แสดง ไม่บวกค่าธรรมเนียม', formatBaht(proMonth)) : tr('ยอดที่ชำระตอนนี้ {0} รวมค่าธรรมเนียมชำระเงินแล้ว', formatBaht(proMonth))}<br />{tr('สแกนจ่ายได้ 1 เดือน ไม่ต้องผูกบัตร ไม่ตัดเงินเอง ส่วนบัตรต่ออายุทุกเดือนเมื่อติ๊กยินยอม ปิดได้ทุกเมื่อ')}</p>}
       {!phone && <div className="pf-compare-toggle">
         <button type="button" className="pf-compare-btn" aria-expanded={compareOpen} aria-controls="pf-compare-body" onClick={() => setCompareOpen(open => !open)} data-testid="compare-toggle">
           {compareOpen ? tr('ซ่อนตารางเปรียบเทียบ') : tr('เปรียบเทียบทั้งหมด')}<ChevronDown size={16} strokeWidth={2.2} aria-hidden className={compareOpen ? 'is-open' : undefined} />
         </button>
       </div>}
-      {(compareOpen || phone) && <div id="pf-compare-body"><PlanCompare phone={phone} cards={cards} /></div>}
+      {(compareOpen || phone) && <div id="pf-compare-body"><PlanCompare phone={phone} cards={cards} keeper={keeper} /></div>}
       {peek && (
         <React.Suspense fallback={null}>
           <PlanFeaturePeek plan={peek.plan} index={peek.index} onMove={movePeek} onClose={closePeek}
-            {...(!cards.some(card => card.id === peek.plan && card.current) ? {
-              ctaLabel: peek.plan === 'pro' ? tr('เลือกแพ็กเกจ {0}', 'Pro') : tr('เลือกซื้อขาด'),
+            {...(peek.plan === 'pro' && !cards.some(card => card.id === 'pro' && card.current) ? {
+              ctaLabel: tr('เลือกแพ็กเกจ {0}', 'Pro'),
               // back to that plan's own buttons (card or QR is chosen there)
               onCta: () => {
                 const plan = peek.plan;
@@ -355,8 +350,8 @@ export const PlansTab: React.FC<PlansTabProps> = ({
   );
 };
 
-/** ซื้อขาด and Pro side by side, the rows of shared/planPitch.ts: the same on phones and computers, and on LINE's cards. */
-function PlanCompare({ phone, cards }: { phone: boolean; cards: { id: SoldPlan; name: string; price: number; per: string; current: boolean }[] }) {
+/** The free website and Pro side by side, the rows of shared/planPitch.ts: the same on phones and computers, and on LINE's cards. */
+function PlanCompare({ phone, cards, keeper }: { phone: boolean; keeper: boolean; cards: { id: SoldPlan; name: string; price: number; per: string; current: boolean }[] }) {
   const cell = (value: CompareValue, plan: string) => value === true
     ? <><Check className="pf-cmp-yes" size={16} strokeWidth={2.6} aria-hidden /><span className="sr-only">{tr('มีใน {0}', plan)}</span></>
     : value === false
@@ -367,7 +362,6 @@ function PlanCompare({ phone, cards }: { phone: boolean; cards: { id: SoldPlan; 
     <section className="pf-compare" aria-labelledby="pf-compare-title" data-testid="plan-compare">
       <div className="pf-features-head">
         <h2 id="pf-compare-title">{tr('เทียบแพ็กเกจ')}</h2>
-        <p>{tr('ราคายังไม่รวมค่าธรรมเนียมชำระเงิน')}</p>
       </div>
       <div className={`pf-cmp-wrap${phone ? ' is-phone' : ''}`}>
         <table className="pf-cmp-table">
@@ -386,7 +380,7 @@ function PlanCompare({ phone, cards }: { phone: boolean; cards: { id: SoldPlan; 
             {PLAN_COMPARE.map(row => (
               <tr key={row.label}>
                 <th scope="row">{tr(row.label)}</th>
-                {cards.map(card => <td key={card.id} className={`pf-cmp-cell${mark(card)}`}>{cell(row.values[card.id], card.name)}</td>)}
+                {cards.map(card => <td key={card.id} className={`pf-cmp-cell${mark(card)}`}>{cell(card.id === 'free' && keeper && row.kept !== undefined ? row.kept : row.values[card.id], card.name)}</td>)}
               </tr>
             ))}
           </tbody>

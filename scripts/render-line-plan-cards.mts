@@ -12,14 +12,13 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 process.env.APP_URL ||= 'https://krarok.com';
-const { LOCK_FROM } = await import('../shared/salesSystem.ts');
 const { PLAN_CARD_HIGHLIGHT, PLAN_CARD_INK, PLAN_CARD_LOOKS, planCardFacts, planCardWords } = await import('../backend/src/services/lineUpgrade.ts');
 
 const FOLDER = '/line/plan-cards';
 // Bump when the look changes without the words changing, so LINE fetches the new pictures.
 // 5: design B, the member card (owner, 2026-12-16).
-// 6: ซื้อขาด and Pro (owner, 2027-01-02), ซื้อขาด once at each of its prices.
-const LOOK = 6;
+// 7: the free website and Pro (owner, 2027-01-03).
+const LOOK = 7;
 const WIDTH = 300; // a mega bubble's width in LINE
 const SCALE = 3;
 const out = resolve('frontend/public', FOLDER.slice(1));
@@ -84,8 +83,7 @@ const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIG
 const made: { plan: string; file: string; width: number; height: number; words: string }[] = [];
 try {
   const tab = await browser.newPage({ viewport: { width: WIDTH, height: 1200 }, deviceScaleFactor: SCALE });
-  // Today's cards, and those of the day the sale ends: the right picture goes out at midnight without a release.
-  const all = [...new Map([new Date(), new Date(Math.max(Date.now(), LOCK_FROM))].flatMap(at => planCardFacts(at)).map(facts => [planCardWords(facts), facts])).values()];
+  const all = planCardFacts();
   const outfitOf = async (facts: (typeof all)[number]) => `data:image/png;base64,${(await readFile(resolve('frontend/public', PLAN_CARD_LOOKS[facts.plan].outfit.slice(1)))).toString('base64')}`;
   // Every card as tall as the tallest, so they line up side by side in LINE.
   let tallest = 0;
@@ -116,7 +114,7 @@ for (const name of await readdir(out)) if (!keep.has(name)) await rm(resolve(out
 const lines = made.map(p => `  { plan: '${p.plan}', file: '${p.file}', width: ${p.width}, height: ${p.height}, words: ${JSON.stringify(p.words)} },`);
 await writeFile(resolve('backend/src/services/linePlanCardImages.ts'), `// Made by scripts/render-line-plan-cards.mts: each plan card as a picture in the CI typeface, and the words it shows.
 export const LINE_PLAN_CARD_FOLDER = '${FOLDER}';
-export const LINE_PLAN_CARD_IMAGES: readonly { plan: 'pro' | 'web'; file: string; width: number; height: number; words: string }[] = [
+export const LINE_PLAN_CARD_IMAGES: readonly { plan: 'pro' | 'free'; file: string; width: number; height: number; words: string }[] = [
 ${lines.join('\n')}
 ];
 `);

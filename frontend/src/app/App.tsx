@@ -13,14 +13,11 @@ import { rememberLineContinue } from '../features/assistant/lineContinue';
 import { notePage } from '../features/assistant/greeting';
 import { CARD_CONSENT_VERSION, type CardOptions } from '../../../shared/cardConsent';
 import { leftBehindSubscription } from '../../../shared/leftBehindSubscription';
-import { formatBaht, type ProPeriod } from '../../../shared/proPricing';
+import { formatBaht, proPricing, type ProPeriod } from '../../../shared/proPricing';
 import { checkoutParts, checkoutPartsForCharge, type CheckoutPeriod, type CheckoutTier } from '../../../shared/checkoutPrice';
-import { LICENCE_PERIOD, LICENCE_TIER, LICENCE_PRICES, LOCKED_CODE, SALES_NOTICE_FROM, salesAccess } from '../../../shared/salesSystem';
-import type { SalesWindowKind } from '../features/billing/SalesWindow';
-import { markSalesNotice, salesNoticeDue } from '../features/billing/salesNotice';
+import { LICENCE_PERIOD, LICENCE_TIER, LOCKED_CODE, keepsLine, salesAccess } from '../../../shared/salesSystem';
 import { InstallStrip } from '../features/install/InstallStrip';
 import { setSalesGate } from '../features/billing/salesGate';
-import { useLicenceSale } from '../features/billing/promoNotice';
 import { setAssistantOutfit } from '../components/mascot/assistantOutfit';
 import { PLAN_LIMITS, paidTierOfPlan, spaceLabel, type PaidTier, type PlanTier } from '../../../shared/plans';
 import PageHeader from '../components/ui/PageHeader';
@@ -557,7 +554,7 @@ const markRecentlyDeleted = (storageKey: string, id: string) => {
 // Phones: tool pages that draw their own terracotta header (it holds their summary box), and the
 // names the header shows where the sidebar's label is not the one the phone menu uses.
 const PHONE_OWN_HEADER: string[] = ['incomeExpense', 'receivables', 'split', 'wht50', 'settings', 'adminDashboard', 'invoice', 'vault'];
-const PHONE_PAGE_TITLES: Partial<Record<string, string>> = { plans: T("แพ็กเกจ"), receivables: T("เงินรอรับ") };
+const PHONE_PAGE_TITLES: Partial<Record<string, string>> = { plans: T("แพ็กเกจ Pro"), receivables: T("เงินรอรับ") };
 
 // ทำต่อในแอป from LINE keeps its conversation id on this tab before the address changes (assistant/lineContinue.ts).
 if (typeof window !== 'undefined') rememberLineContinue();
@@ -1534,6 +1531,7 @@ export default function App() {
     void apiJson<any>('/api/billing', { signal: controller.signal, headers: { 'X-Account-ID': session.user.id } })
       .then(result => { if (!controller.signal.aborted) {
         setCheckoutReady(result.checkout_ready === true);
+        if (Number.isInteger(result.pro_month)) setProMonth(result.pro_month);
         if (typeof result.licence === 'boolean') setWebLicence(result.licence);
       } })
       .catch(() => { /* Checkout remains closed when readiness cannot be checked. */ });
@@ -1544,10 +1542,14 @@ export default function App() {
   const [preparingCard, setPreparingCard] = useState<{ period: CheckoutPeriod; tier: CheckoutTier } | null>(null);
   // เลขา's free monthly allowance for accounts without a paid plan (FREE_MONTHLY_TOKENS on the server; 0 = off).
   const [freeMonthlyTokens, setFreeMonthlyTokens] = useState(0);
-  // Paid once, for ซื้อขาด or any plan (shared/salesSystem.ts); null until the server has said, and then nobody is locked.
+  // What a month of Pro is charged now, from the server (owner, 2027-01-03: ฿169 with nothing added; backend proMonthPrice.ts).
+  const [proMonth, setProMonth] = useState<number>(() => proPricing().month.total);
+  // This month's bills read by เลขา, on the plans page of an account whose plan counts them (owner, 2026-12-04: "ใช้ไป X จาก 10 ใบ").
+  const [billUsage, setBillUsage] = useState<{ used: number; limit: number | null } | null>(null);
+  // The lock on new records and ซื้อขาด are switched off (shared/salesSystem.ts): these move only where the server says so.
   const [webLicence, setWebLicence] = useState<boolean | null>(null);
-  const [salesLock, setSalesLock] = useState(true);
-  const [salesWindow, setSalesWindow] = useState<SalesWindowKind | null>(null);
+  const [salesLock, setSalesLock] = useState(false);
+  const [salesWindow, setSalesWindow] = useState(false);
   const [embeddedPayment, setEmbeddedPayment] = useState<EmbeddedPayment | null>(null);
   const [billingPollVersion, setBillingPollVersion] = useState(0);
   const billingUserId = session?.isGuest ? null : session?.user?.id || null;
@@ -1562,7 +1564,7 @@ export default function App() {
     if (subscriptionOwnerRef.current === billingUserId) return;
     subscriptionOwnerRef.current = billingUserId;
     billingRequestRef.current += 1;
-    setSubscription(null); setWebLicence(null); setSalesWindow(null);
+    setSubscription(null); setWebLicence(null); setSalesWindow(false);
     setBillingBusy(false);
     setEmbeddedPayment(null); setPreparingCard(null);
     setQrPayment(null); qrAttempt.current++;
@@ -1610,13 +1612,12 @@ export default function App() {
   const isPlus = planTier === 'plus';
   /** Whose limits the website uses: ซื้อขาด without a plan has Plus's (services/licence.ts limitTierForUser). */
   const limitTier: PlanTier = planTier === 'free' && webLicence === true ? 'plus' : planTier;
-  // Who may add records (owner, 2027-01-02): read again at the moment the lock starts, which the sale's clock renders.
-  const licenceSale = useLicenceSale();
-  const access = salesAccess({ tier: planTier, licence: webLicence !== false, lock: salesLock });
+  // LINE and เลขา: Pro, the week of Pro, and accounts made before 3 Jan 2570 (owner, 2027-01-03: shared/salesSystem.ts).
+  const access = salesAccess({ tier: planTier, createdAt: session?.user?.created_at, licence: webLicence !== false, lock: salesLock });
   const addLocked = Boolean(session) && !session?.isGuest && !access.add;
   const addLockedRef = useRef(addLocked);
   addLockedRef.current = addLocked;
-  const addingRefused = () => { if (!addLockedRef.current) return false; setSalesWindow('locked'); return true; };
+  const addingRefused = () => { if (!addLockedRef.current) return false; setSalesWindow(true); return true; };
   useEffect(() => { setSalesGate(addingRefused); return () => setSalesGate(() => false); }, []);
   const openAddJob = () => { if (!addingRefused()) setIsAddJobOpen(true); };
   const openImport = () => { if (!addingRefused()) setIsImportOpen(true); };
@@ -1630,7 +1631,7 @@ export default function App() {
   // Phones: every page's summary card is the member card of the plan, as on การเงิน (owner, 2026-12-06; mobile.css reads it).
   useEffect(() => { document.documentElement.dataset.plan = planTier; return () => { delete document.documentElement.dataset.plan; }; }, [planTier]);
   useEffect(() => () => setAssistantOutfit(null), []);
-  /** LINE and เลขา are Pro's from 11 Jan 2570 (owner, 2027-01-02: shared/salesSystem.ts); until then every account has them. */
+  /** Whether this account has LINE and เลขา. */
   const lineOpen = access.assistant;
   /** A reminder without LINE is a web notification, which no month's count holds back. */
   const reminderTier: PlanTier = lineOpen ? planTier : 'pro';
@@ -1678,6 +1679,15 @@ export default function App() {
   // Every personal account asks once whether เลขา is on for it: the owner can give an account trial tokens without Pro
   // (backend/src/ai/testers.ts, 2026-11-04); everyone else gets plan 'none' and keeps the chat's try mode.
   const assistantCheckId = session && !session.isGuest && isPhaseOneFeatureAvailable('assistant', fullFeatureAccess) ? session.user.id : null;
+  useEffect(() => {
+    setBillUsage(null);
+    if (activeTab !== 'plans' || !assistantCheckId || financeGroupId) return;
+    const controller = new AbortController();
+    void import('../features/assistant/assistantApi').then(({ readAssistantStatus }) => readAssistantStatus(assistantCheckId, controller.signal, true))
+      .then(status => { if (!controller.signal.aborted) setBillUsage(status.bills ?? null); })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [activeTab, assistantCheckId, financeGroupId]);
   // Why the real เลขา is not on for this account, shown to system admins under the chat (never to members).
   const [assistantNote, setAssistantNote] = useState<string | null>(null);
   // The real notifications thread, for every account that sees the chat (it does not need the AI).
@@ -2119,7 +2129,7 @@ export default function App() {
                 setEmbeddedPayment(null);
                 setQrPayment(null); qrAttempt.current++;
                 updateCheckoutQuery(true);
-                setSalesWindow(null);
+                setSalesWindow(false);
                 triggerAlert(tr("ซื้อขาดเรียบร้อยแล้ว"), tr("บัญชีนี้ใช้ Krarok บนเว็บได้ตลอด ไม่ต้องชำระเพิ่ม"));
                 return;
               }
@@ -2203,7 +2213,7 @@ export default function App() {
       if (billingUserRef.current === user.id) {
         setFreeMonthlyTokens(Number.isInteger(result.free_monthly_tokens) && result.free_monthly_tokens > 0 ? result.free_monthly_tokens : 0);
         if (typeof result.web_licence === 'boolean') setWebLicence(result.web_licence);
-        setSalesLock(result.sales_lock !== false);
+        setSalesLock(result.sales_lock === true);
       }
       cloudReadyRef.current = owner;
       financeConflictRef.current=false;setLoadedFinanceOwner(owner);
@@ -2235,7 +2245,7 @@ export default function App() {
       if (sessionRef.current?.user?.id !== user.id || financeOwnerRef.current!==owner) return;
       if (error.status === 409) {cloudReadyRef.current = null;financeConflictRef.current=true;}
       // The server's word on the lock, when this page still believed the account could add.
-      if (error.code === LOCKED_CODE) { setWebLicence(false); setSalesWindow('locked'); }
+      if (error.code === LOCKED_CODE) { setWebLicence(false); setSalesWindow(true); }
       setLastCloudError(formatError(error)); setCloudSyncStatus('failed');
       fireMascot({ mood: 'alert', tone: 'error', title: tr("บันทึกข้อมูลไม่สำเร็จ"), message: tr("{0} ข้อมูลยังอยู่ในหน้านี้ กรุณาสำรองข้อมูลก่อนโหลดหน้าใหม่หรือปิดหน้าเว็บ", formatError(error)), duration: 9000 });
     }
@@ -2817,17 +2827,13 @@ export default function App() {
   const newcomer = !session?.isGuest && inFirstWeek(session?.user?.created_at);
   const homeBanners: StartBanner[] = activeTab === 'dashboard' ? (() => {
     const has = startHas, open = startOpen;
-    const lineReady = isPhaseOneFeatureAvailable('line', fullFeatureAccess) && has('settings') && !session?.isGuest;
+    const lineReady = lineOpen && isPhaseOneFeatureAvailable('line', fullFeatureAccess) && has('settings') && !session?.isGuest;
     const openLine = open('settings', () => setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 })));
     // The ฤดูตุน story banners (owner, 2026-12-09): three finished pictures that slide, first in line. The LINE picture
     // opens the same LINE settings the LINE banners opened (connect when not linked yet), so it stands in for them.
     // The pictures are drawn in Thai: in English the same entries show as worded cards.
     const season = (n: 1 | 2 | 3) => language === 'th' ? { phone: `/banners/ruedutun-v2-${n}.jpg`, desk: `/banners/ruedutun-v2-${n}.jpg` } : undefined;
     const banners: StartBanner[] = [
-      // The week of ซื้อขาด's ฿69 (owner, 2027-01-03), first in line for an account that has not paid; it goes by itself when the price ends.
-      ...(webLicence === false && salesLock && !isPaidActive && licenceSale && Date.now() >= SALES_NOTICE_FROM && has('plans') && !session?.isGuest ? [{ key: 'licence-sale', tone: 'pro' as const, chip: tr('จ่ายครั้งเดียว'),
-        title: tr('ซื้อขาดครั้งเดียว {0}', formatBaht(LICENCE_PRICES.sale.price)), text: tr('ใช้บนเว็บได้ตลอด'), action: tr('ดูแบบซื้อขาด'), art: '/plans/squirrel-plus-v2.png',
-        picture: language === 'th' ? { phone: '/banners/board-69-v1.jpg', desk: '/banners/board-69-v1.jpg' } : undefined, onOpen: open('plans') }] : []),
       ...(has('vault') || has('wht50') ? [{ key: 'season-hoard', tone: 'pro' as const, chip: tr("ฤดูตุน"), title: tr("ฤดูตุน ตุนเอกสารไว้ก่อนหน้าภาษี"),
         text: tr("เก็บสลิป ใบเสร็จ และใบ 50 ทวิ ไว้ให้ครบทั้งปี"), action: has('vault') ? tr("เปิดคลังเอกสาร") : tr("ดูใบ 50 ทวิ"), art: '/line/mascot-v6-document.png',
         picture: season(1), onOpen: open(has('vault') ? 'vault' : 'wht50') }] : []),
@@ -3809,23 +3815,8 @@ export default function App() {
   if (kvParamRef.current === undefined) kvParamRef.current = new URLSearchParams(window.location.search).get('kv');
   // Since 2026-12-06 the weekly poster invites an account with no LINE connected to connect it, whatever its plan (owner:
   // "ชวนทุกคนเชื่อมไลน์ก่อน"); the Pro poster with its old price is gone (LineKvBanner.tsx). The names below are kept.
-  // The week's notice that Krarok will cost something (owner, 2027-01-02), before the banners: once a day to an account that has
-  // neither paid nor Pro, and from a new account's second day.
-  const noticeFor = accountLoaded && webLicence === false && salesLock && !isPaidActive && !financeGroupId && session?.user?.id && !session.isGuest
-    && salesNoticeDue(session.user.id, session.user.created_at) ? session.user.id as string : null;
-  const noticeReady = Boolean(noticeFor) && activeTab !== 'plans' && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !isImportOpen && !isAddJobOpen
-    && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && !newYearCard && !popupOpen && !proKvOpen && !salesWindow;
-  useEffect(() => {
-    if (!noticeReady || !noticeFor) return;
-    const timer = window.setTimeout(() => {
-      if (document.visibilityState !== 'visible' || document.querySelector('[aria-modal="true"]')) return;
-      markSalesNotice(noticeFor); setSalesWindow('notice');
-    }, 900);
-    return () => window.clearTimeout(timer);
-  }, [noticeReady, noticeFor, activeTab]);
-  const salesTurn = Boolean(noticeFor || salesWindow);
-  // LINE is in Pro (owner, 2027-01-02), so only an account that has it (a trial too) is invited to connect it.
-  const proKvEligible = Boolean(session?.user?.id) && hasPaidPlan && !salesTurn && !session?.isGuest && !notifSettings.lineUserId && isPhaseOneFeatureAvailable('line', fullFeatureAccess) && !financeGroupId && cloudSyncStatus === 'synced'
+  // Only an account that has LINE is invited to connect it (shared/salesSystem.ts).
+  const proKvEligible = Boolean(session?.user?.id) && lineOpen && !salesWindow && !session?.isGuest && !notifSettings.lineUserId && isPhaseOneFeatureAvailable('line', fullFeatureAccess) && !financeGroupId && cloudSyncStatus === 'synced'
     && loadedFinanceOwner === financeOwner && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !isProPromoOpen && !isImportOpen && activeTab === 'dashboard'
     && !popupOpen && !newYearCard;
   useEffect(() => {
@@ -4609,8 +4600,9 @@ export default function App() {
                   onPromptPay={() => void handleUpgrade('promptpay')}
                   onStopAutoRenewal={() => void handleStopRenewal()}
                   onResumeAutoRenewal={() => void handleResumeRenewal()}
-                  licence={webLicence}
-                  onBuyLicence={method => void handleUpgrade(method, LICENCE_PERIOD, undefined, false, LICENCE_TIER)}
+                  keepsLine={keepsLine(session?.user?.created_at)}
+                  proMonth={proMonth}
+                  billUsage={billUsage}
                   checkoutReady={checkoutReady}
                   billingBusy={billingBusy}
                 />
@@ -4710,13 +4702,12 @@ export default function App() {
           <Suspense fallback={null}>
             <BroadcastPrompt key={session.user.id} accountId={session.user.id}
               ready={accountLoaded && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !isImportOpen
-                && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && !popupOpen && !newYearCard && !salesTurn} />
+                && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && !popupOpen && !newYearCard && !salesWindow} />
           </Suspense>
         )}
         {salesWindow && (
           <Suspense fallback={null}>
-            <SalesWindow kind={salesWindow} thai={language === 'th'} onClose={() => setSalesWindow(null)}
-              onPlans={plan => { setSalesWindow(null); setIsAddJobOpen(false); navigateTab('plans'); window.setTimeout(() => document.querySelector(`[data-testid="${plan}-card"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' }), 400); }} />
+            <SalesWindow onClose={() => setSalesWindow(false)} onPlans={() => { setSalesWindow(false); setIsAddJobOpen(false); navigateTab('plans'); }} />
           </Suspense>
         )}
         {newYearCard && session?.user?.id && !session.isGuest && (
@@ -4732,7 +4723,7 @@ export default function App() {
         {session && !session.isGuest && !financeGroupId && popupViewer && (
           <Suspense fallback={null}>
             <PopupBanners key={session.user.id} place="app" viewer={popupViewer} onOpenChange={setPopupOpen}
-              ready={accountLoaded && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !kvWaiting && !newYearCard && !salesTurn && !isImportOpen
+              ready={accountLoaded && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !kvWaiting && !newYearCard && !salesWindow && !isImportOpen
                 && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && activeTab !== 'plans'}
               onNavigate={path => {
                 if (assistantWorkspaceSlug && safeAssistantPath(path, { accountId: session.user.id, workspaceSlug: assistantWorkspaceSlug, fullFeatureAccess }, true)) navigateAssistant(path);
@@ -4807,11 +4798,12 @@ export default function App() {
             ) : undefined} />
         )}
         {qrPayment && <DirectQrModal period={qrPayment.period} tier={qrPayment.tier} checkout={qrPayment.checkout}
+          amount={qrPayment.tier !== 'plus' && qrPayment.tier !== 'web' && qrPayment.period === 'month' ? proMonth : undefined}
           status={qrPayment.status} error={qrPayment.error} accountId={billingUserId}
           onClose={() => { qrAttempt.current++; setQrPayment(null); setBillingBusy(false); }}
           onRetry={() => { void handleUpgrade('promptpay', qrPayment.period, undefined, false, qrPayment.tier); }} />}
         {preparingCard && !embeddedPayment && <PreparingCardModal tier={preparingCard.tier}
-          amount={checkoutParts(preparingCard.tier, preparingCard.period).total}
+          amount={preparingCard.tier === 'pro' && preparingCard.period === 'month' ? proMonth : checkoutParts(preparingCard.tier, preparingCard.period).total}
           months={checkoutParts(preparingCard.tier, preparingCard.period).months}
           onClose={() => { qrAttempt.current++; setPreparingCard(null); setBillingBusy(false); }}/>}
         {embeddedPayment?.customCard && <CardPaymentModal checkout={embeddedPayment} busy={billingBusy}

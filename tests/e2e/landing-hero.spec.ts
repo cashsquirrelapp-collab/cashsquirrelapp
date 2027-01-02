@@ -4,8 +4,9 @@ import { textOverlapIssues } from './textOverlap';
 
 // The landing's first screen. The headline says what Krarok is for (owner, 2026-12-22: managing jobs first), then one line and the start
 // button. Since 2026-12-23 the line and the picture are the visitor's own device (owner: "บนเว็บไซต์อยากจะขายให้ ... คนใช้ในคอม คนที่ใช้ในมือถือ
-// จะขายให้คนใช้ในไลน์"): a computer or iPad sees ตารางงาน's board in a computer window, the app's squirrel on its top edge and the LINE chat
-// that made the job on a small phone at its corner; a phone sees that chat on a phone, the squirrel and two cards about the same job.
+// จะขายให้คนใช้ในไลน์"): a computer or iPad sees ตารางงาน's board in a computer window, the app's squirrel on its top edge and the same board
+// on a small phone at its corner; a phone sees the phone's board, the squirrel and two cards about the same job (the board everywhere
+// since 2027-01-03, when LINE became part of Pro).
 // Nothing is ever over the words or the button; no floating logos.
 
 async function open(page: Page, size: { width: number; height: number }, at = FULL_LAUNCH_AT - 90061000) {
@@ -18,20 +19,20 @@ async function open(page: Page, size: { width: number; height: number }, at = FU
 
 const HERO = 'ผู้ช่วยจัดการงานของฟรีแลนซ์'; // tightened 2026-12-23 (owner: "มันยาวไป มันเยอะไป")
 
-test('the hero on a computer: managing jobs in the headline, the board in a computer window with the LINE chat beside it, and the launch countdown', async ({ page }) => {
+test('the hero on a computer: managing jobs in the headline, the board in a computer window with the board on a phone beside it, and the launch countdown', async ({ page }) => {
   await open(page, { width: 1440, height: 900 });
   const hero = page.locator('.cl-hero');
   await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName(HERO);
-  await expect(hero.locator('p')).toHaveText(['ใช้งานเต็มจอบนคอมพิวเตอร์ เชื่อมต่อ LINE เพื่อบันทึกงานได้ทุกที่', 'พร้อมให้ใช้งานเต็มรูปแบบ 1 ธันวาคม 2569']);
+  await expect(hero.locator('p')).toHaveText(['เห็นทุกงานบนกระดานเดียว ตั้งแต่รับบรีฟจนส่งมอบ ใช้ได้ทั้งคอมพิวเตอร์และมือถือ', 'พร้อมให้ใช้งานเต็มรูปแบบ 1 ธันวาคม 2569']);
   await expect(hero.getByText('แค่พิมพ์หรือพูดภาษาปกติ')).toHaveCount(0);
   const timer = hero.getByRole('timer');
   await expect(timer).toHaveAttribute('data-seconds-left', '90061');
   await expect(timer).toHaveAccessibleName('เวลาที่เหลือ 1 วัน 1 ชั่วโมง 1 นาที 1 วินาที');
   await expect(timer.locator(':scope > span b')).toHaveText(['01', '01', '01', '01']);
-  // the board in a computer window, the squirrel standing on its top edge, the chat that made the job on a phone at its right corner
+  // the board in a computer window, the squirrel standing on its top edge, the phone's own board at its right corner
   await page.evaluate(() => document.fonts.ready); // measured in the page's own type, not a fallback
   await expect(page.locator('.v7-hero .v7-window').getByRole('img', { name: /หน้าตารางงานแบบบอร์ดของแอปบนคอม/ })).toBeVisible();
-  await expect(page.locator('.v7-hero-phone')).toContainText(/฿9,000[\s\S]*ตัดคลิปโปรโมต/);
+  await expect(page.locator('.v7-hero-phone').getByRole('img', { name: /หน้าตารางงานแบบคัมบัง/ })).toBeVisible();
   const squirrel = (await page.locator('.v7-hero-sq').boundingBox())!, desk = (await page.locator('.v8-hero-window').boundingBox())!, phone = (await page.locator('.v7-hero-phone').boundingBox())!;
   expect(desk.width).toBeGreaterThanOrEqual(520);
   expect(squirrel.width).toBeGreaterThanOrEqual(140);
@@ -94,9 +95,9 @@ for (const width of [320, 360, 390, 430]) {
     expect(ticks).toHaveLength(4);
     expect(ticks.every(tick => tick.left >= 0 && tick.right <= width && tick.fits && Math.abs(tick.top - ticks[0].top) < 1)).toBe(true);
     await expect(page.locator('.cl-bar').getByRole('link', { name: 'ช่วยเหลือ' })).toBeHidden();
-    // a phone is sold LINE: the line says so and the picture is the chat, with no computer window
-    await expect(page.locator('.v7-hero-line')).toHaveText('ใช้งานผ่าน LINE ได้ทันที ไม่ต้องติดตั้งแอปเพิ่ม');
-    await expect(page.locator('.v7-hero-phone')).toContainText(/฿9,000[\s\S]*ตัดคลิปโปรโมต/);
+    // the board is what is sold on every screen (owner, 2027-01-02): a phone shows the phone's own board, with no computer window
+    await expect(page.locator('.v7-hero-line')).toHaveText('เห็นทุกงานบนกระดานเดียว ตั้งแต่รับบรีฟจนส่งมอบ');
+    await expect(page.locator('.v7-hero-phone').getByRole('img', { name: /หน้าตารางงานแบบคัมบัง/ })).toBeVisible();
     await expect(page.locator('.v7-hero .v7-window')).toHaveCount(0);
     // the squirrel on the phone's top edge, the two cards beside it
     // all measured at one moment, once the cards have come in and the headline's font has set its height

@@ -188,7 +188,7 @@ export const billing: Record<string, string> = {
   "ฟรี": "Free",
   "ในแอปและ LINE ไม่ต้องผูกบัตร": "In the app and LINE, no card needed",
   "ทุกอย่างใน Plus พร้อมผู้ช่วยภาษีและรายงานแยกช่วงเวลา": "Everything in Plus, with the tax assistant and reports by period",
-  "เดือนนี้ใช้ไป {0} จาก {1} ใบ": "{0} of {1} bills used this month",
+  "เลขาอ่านบิลให้แล้ว {0} จาก {1} ใบในเดือนนี้": "{0} of {1} bills read this month",
   "รายงานและหน้าภาษี": "Reports and the tax page",
   "มีใน {0}": "Included in {0}",
   "ไม่มีใน {0}": "Not in {0}",

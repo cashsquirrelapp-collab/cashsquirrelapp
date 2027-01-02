@@ -19,17 +19,17 @@ export type PriceReader = { prices: { list(params: Stripe.PriceListParams): Prom
 export const PRICE_MOMENTS = [PRO_MONTH_REGULAR_FROM - 1, PRO_MONTH_REGULAR_FROM] as const;
 /** The moments that still matter at `now`: both before 1 Dec 2569, only the regular price from then on. */
 export const priceMomentsFrom = (now: number): readonly number[] => (now < PRO_MONTH_REGULAR_FROM ? PRICE_MOMENTS : [now]);
-const lookupOf = (kind: PriceKind, period: ProPeriod, at: number, tier: PaidTier = 'pro') => (kind === 'one_time' ? prepaidLookup(period, at, tier) : recurringLookup(period, at, tier));
+const lookupOf = (kind: PriceKind, period: ProPeriod, at: number, tier: PaidTier = 'pro', flat = false) => (kind === 'one_time' ? prepaidLookup(period, at, tier, flat) : recurringLookup(period, at, tier, flat));
 /** The Bangkok date of a moment, "2026-12-01". */
 const bangkokDay = (at: number) => new Date(at + 7 * 3600_000).toISOString().slice(0, 10);
 
-function createParams(kind: PriceKind, period: ProPeriod, at: number, base: Stripe.Price, lookupKey: string): Stripe.PriceCreateParams {
-  const { months, total } = planPriceAt('pro', period, at)!;
+function createParams(kind: PriceKind, period: ProPeriod, at: number, base: Stripe.Price, lookupKey: string, flat = false): Stripe.PriceCreateParams {
+  const { months, total } = planPriceAt('pro', period, at, flat)!;
   const product = typeof base.product === 'string' ? base.product : base.product.id;
   return {
     product: kind === 'recurring' ? recurringProductId() : product,
     currency: 'thb', unit_amount: total * 100, lookup_key: lookupKey, transfer_lookup_key: true,
-    nickname: `Krarok Pro ${period} ฿${total.toLocaleString('en-US')} (card fee included, from ${bangkokDay(at)})`,
+    nickname: `Krarok Pro ${period} ฿${total.toLocaleString('en-US')} (${flat ? 'no fee added' : 'card fee included'}, from ${bangkokDay(at)})`,
     metadata: kind === 'one_time' ? { ...base.metadata, offer_version: PREPAID_OFFER, period, months: String(months) } : { ...base.metadata },
     ...(base.tax_behavior && base.tax_behavior !== 'unspecified' ? { tax_behavior: base.tax_behavior } : {}),
     ...(kind === 'recurring' ? { recurring: months === 12 ? { interval: 'year', interval_count: 1, usage_type: 'licensed' } : { interval: 'month', interval_count: months, usage_type: 'licensed' } } : {}),
@@ -82,6 +82,25 @@ export async function planLicencePrices(stripe: PriceReader, livemode: boolean, 
       } };
     const valid = current && validPrepaidPrice(current, LICENCE_PERIOD, livemode, at, LICENCE_TIER);
     plan.push(valid && found.length === 1 ? { ...row, action: 'ok', params: undefined } : row);
+  }
+  return plan;
+}
+
+/** A month of Pro at ฿169 flat (shared/proPricing.ts PRO_MONTH_FLAT), one-time and renewing, made from the ฿188 price of the same
+ *  kind (its product, metadata and tax setting), which stays for the renewals that agreed to it. Changes nothing by itself. */
+export async function planFlatMonth(stripe: PriceReader, livemode: boolean, now: number = Date.now()): Promise<PlannedPrice[]> {
+  const read = async (lookupKey: string) => (await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 2 })).data;
+  const plan: PlannedPrice[] = [];
+  for (const kind of ['one_time', 'recurring'] as const) {
+    const lookupKey = lookupOf(kind, 'month', now, 'pro', true);
+    const found = await read(lookupKey);
+    const current = found[0];
+    const row: PlannedPrice = { kind, tier: 'pro', period: 'month', lookupKey, from: bangkokDay(now), at: now,
+      currentAmount: current ? (current.unit_amount ?? 0) / 100 : null, newAmount: planPriceAt('pro', 'month', now, true)!.total, action: 'missing' };
+    const valid = current && (kind === 'one_time' ? validPrepaidPrice(current, 'month', livemode, now, 'pro', true) : validRecurringPrice(current, 'month', livemode, now, 'pro', true));
+    if (valid && found.length === 1) { plan.push({ ...row, action: 'ok' }); continue; }
+    const base = current ?? (await read(lookupOf(kind, 'month', now)))[0];
+    plan.push(base ? { ...row, action: 'create', params: createParams(kind, 'month', now, base, lookupKey, true) } : row);
   }
   return plan;
 }

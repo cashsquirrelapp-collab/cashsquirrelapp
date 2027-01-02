@@ -61,24 +61,26 @@ test('Pro reaches everything Plus has; Plus does not reach Pro', () => {
   assert.ok(!tierAtLeast('plus', 'pro') && !tierAtLeast('free', 'plus'));
 });
 
-// Two things are sold since 2027-01-02 (shared/salesSystem.ts). What ซื้อขาด does not have is said on its card, before paying
-// (owner: "ซื้อขาดไม่รวม และบอกบนเว็บให้ชัดก่อนจ่ายด้วย").
-test('the two plan cards compare by the same rows, and ซื้อขาด says LINE and เลขา are not in it', () => {
-  const of = (label: string) => PLAN_COMPARE.find(each => each.label === label)?.values;
+// The free website and Pro since 2027-01-03 (shared/salesSystem.ts). What the free one does not have is said on its card, before
+// paying (owner: "บอกบนเว็บให้ชัดก่อนจ่ายด้วย").
+test('the two plan cards compare by the same rows, and the free one says LINE and เลขา are not in it', () => {
+  const row = (label: string) => PLAN_COMPARE.find(each => each.label === label);
+  const of = (label: string) => row(label)?.values;
   assert.equal(PLAN_COMPARE[0].label, 'บอร์ดจัดการงานและปฏิทิน', 'the board is what is sold first');
-  for (const label of ['บอร์ดจัดการงานและปฏิทิน', 'เชื่อม Google Sheets', 'แจ้งเตือนผ่านเว็บ']) assert.deepEqual(of(label), { web: true, pro: true }, label);
+  for (const label of ['บอร์ดจัดการงานและปฏิทิน', 'เชื่อม Google Sheets', 'แจ้งเตือนผ่านเว็บ']) assert.deepEqual(of(label), { free: true, pro: true }, label);
   for (const label of ['ใช้ผ่าน LINE', 'คุยกับเลขากระรอก', 'ให้เลขาอ่านบิลและสลิป', 'แจ้งเตือนทาง LINE']) {
-    assert.equal(of(label)?.web, false, label);
+    assert.equal(of(label)?.free, false, label);
     assert.ok(of(label)?.pro, label);
+    assert.ok(row(label)?.kept, `${label}: an account from before still has it`);
   }
   assert.ok(PLAN_COMPARE.every(each => each.label.length <= 24), 'every label fits one line');
-  const without = PLAN_PITCH.web.without?.map(pitchText).join(' ') ?? '';
+  const without = PLAN_PITCH.free.without?.map(pitchText).join(' ') ?? '';
   assert.match(without, /ไม่รวมการใช้งานผ่าน LINE/);
   assert.match(without, /ไม่รวมการคุยกับเลขา/);
-  assert.doesNotMatch(PLAN_PITCH.web.lines.map(pitchText).join(' '), /LINE|เลขา/);
+  assert.doesNotMatch(PLAN_PITCH.free.lines.map(pitchText).join(' '), /LINE|เลขา/);
   assert.equal(PLAN_PITCH.pro.without, undefined);
-  assert.deepEqual(TIMED_REMINDER_LIMITS, { free: 5, plus: 20, pro: null }, 'the limit before the lock, and of Plus members');
-  // What ซื้อขาด promises is what its account really gets on the website (services/licence.ts limitTierForUser: Plus's limits).
-  assert.equal(PLAN_LIMITS.plus.documentsPerMonth, null);
-  assert.equal(of('คลังเก็บเอกสาร')?.web, '1 GB');
+  assert.deepEqual(TIMED_REMINDER_LIMITS, { free: 5, plus: 20, pro: null });
+  // What the card promises is what a free account really gets.
+  assert.equal(of('ออกเอกสารให้ลูกค้า')?.free, `เดือนละ ${PLAN_LIMITS.free.documentsPerMonth} ฉบับ`);
+  assert.equal(of('คลังเก็บเอกสาร')?.free, '100 MB');
 });
