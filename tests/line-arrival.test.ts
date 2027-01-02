@@ -46,12 +46,13 @@ test('the welcome: the big picture, the short terms, one button to the name page
   assert.equal(card.contents.hero.url, `https://cards.example.com/line/${LINE_HELLO}/welcome.jpg`);
   assert.doesNotMatch(json(card.contents.body), /ยินดีต้อนรับ/);
   assert.match(json(card), /ตั้งชื่อให้เลขาเรียก แล้วใช้งานในแชทนี้ได้เลย/);
-  // Protections first, then what starting to chat means, with both documents to open.
+  // First that LINE is Pro's and not in ซื้อขาด (owner, 2027-01-02), then the protections, then what starting to chat means.
   const lines = card.contents.body.contents[1].contents.map((row: any) => row.contents[1].text);
-  assert.match(lines[0], /ใช้เพื่อตอบคุณเท่านั้น ไม่ถูกนำไปฝึก AI/);
-  assert.match(lines[2], /เมื่อเริ่มใช้งานหรือเริ่มคุย .*ยอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว/);
+  assert.match(lines[0], /LINE เป็นฟังก์ชันของแพ็กเกจ Pro .*ไม่รวม LINE สมาชิกใหม่ใช้ Pro ได้ฟรี 7 วัน/);
+  assert.match(lines[1], /ใช้เพื่อตอบคุณเท่านั้น ไม่ถูกนำไปฝึก AI/);
+  assert.match(lines[3], /เมื่อเริ่มใช้งานหรือเริ่มคุย .*ยอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว/);
   assert.ok(json(card).includes('https://cards.example.com/terms.html') && json(card).includes('https://cards.example.com/privacy.html'));
-  assert.doesNotMatch(json(card), /ลองพิมพ์|ลองบันทึก|Pro|แพ็กเกจ|นอกประเทศ/);
+  assert.doesNotMatch(json(card), /ลองพิมพ์|ลองบันทึก|Plus|฿|นอกประเทศ/);
   assert.deepEqual(card.contents.footer.contents.map((item: any) => [item.type, item.action.label, item.action.uri]), [
     ['button', 'ตั้งชื่อและเริ่มใช้งาน', 'https://liff.line.me/LIFF-1?start=1'], ['text', 'มีบัญชีบนเว็บอยู่แล้ว', 'https://liff.line.me/LIFF-1?start=1&link=1']]);
   // Without the LINE page there is nothing to press: the name is asked in the chat.

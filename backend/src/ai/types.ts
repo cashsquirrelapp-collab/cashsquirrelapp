@@ -272,7 +272,7 @@ export const addUsage = (a: Usage, b: Usage): Usage => {
   };
 };
 
-export type UpgradeCard = { kind: 'upgrade'; what: 'bills' | 'excel' | 'tokens'; tiers: ('plus' | 'pro')[] };
+export type UpgradeCard = { kind: 'upgrade'; what: 'bills' | 'excel' | 'tokens'; tiers: 'pro'[] };
 
 export type VaultDeleteCard = { kind: 'vault_delete'; id: string; total: number;
   files: { id: string; fileName: string; fileKind: string; recordName?: string }[] };

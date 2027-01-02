@@ -9,17 +9,22 @@ import { jobReminderBubble } from '../services/lineReminders.js';
 import { writeReminderLines, type WrittenReminders } from '../services/jobReminderWriter.js';
 import { sendDueLineBroadcasts } from './line-broadcast.js';
 import { reminderTier, type ReminderSubscription } from '../services/reminderPlan.js';
+import { salesLocked } from '../services/licence.js';
+import { sendPush, type PushOutcome } from '../services/webPush.js';
+import { loadDevices, saveDevices } from '../repositories/push.js';
 import { todayInBangkok } from '../../../shared/dueJobs.js';
 import { inWindow } from '../../../shared/deliveryTime.js';
 import { minuteWindow, sendableReminders, TIMED_REMINDER_LIMITS, type TimedReminderJob } from '../../../shared/jobReminders.js';
 import { plainReminderLine } from '../../../shared/jobReminderWords.js';
 import { appointmentReminderLine, appointmentsOf, remindersInMonth, remindersOnDay, type Appointment } from '../../../shared/appointments.js';
+import { timedReminderPush, type PushDevice, type PushMessage } from '../../../shared/webPush.js';
 import { buildLineUpgradeCard } from '../services/lineUpgrade.js';
 
 // เตือนงานตามวันและเวลา (owner, 2026-12-11: a LINE card for "แจ้งเตือนกูประมาณ 15:30" showed only the date, "ในการ์ดไม่มี
 // เวลาบอก"; shared/jobReminders.ts). At the time set on a job's reminder date, one LINE message per job from เลขา.
-// LINE only: the reminder is asked for in the chat. Free two a month, Plus twenty, Pro and the trial no limit; past the
-// count nothing is sent (the card already refused it). Any minute ("แจ้งเตือน 2:10"): run every minute (cloudflare/
+// In LINE where LINE is the account's (services/licence.ts: Pro's from 11 Jan 2570), with the month's count of its plan. Where it
+// is not, or no LINE is linked, to the devices that turned web notifications on (owner, 2027-01-02: "แบบซื้อขาดไม่มีแจ้งเตือนผ่าน
+// LINE แต่ถ้าเพิ่มเว็บไว้หน้าจอโฮมและเปิดแจ้งเตือน ให้แจ้งเตือนผ่านเว็บได้"): no count, no model call, the plain words. Any minute ("แจ้งเตือน 2:10"): run every minute (cloudflare/
 // schedule.ts), alone, or first in the quarter hours' delivery reminders run (send-delivery-reminders.ts), which keeps what
 // this leaves of the invocation's outgoing requests; a quiet run costs one request. A minute whose run has other jobs, or
 // a busy run, leaves its reminders to the next minutes (the 45 before each run are still sent). Once per job, day and time.
@@ -58,6 +63,10 @@ export interface JobReminderDependencies {
   claim(key: string): Promise<boolean>;
   release(key: string): Promise<void>;
   sendLine(lineUserId: string, messages: LineMessage[]): Promise<DeliveryOutcome>;
+  /** The account's devices with web notifications on (one request), a message to one, and those still alive kept. */
+  devices?(userId: string): Promise<PushDevice[]>;
+  push?(device: PushDevice, message: PushMessage): Promise<PushOutcome>;
+  keepDevices?(userId: string, devices: PushDevice[]): Promise<void>;
   /** เลขา's words for the jobs (at most two requests); none: the plain words. */
   write?(jobs: ReminderJob[]): Promise<WrittenReminders | null>;
 }
@@ -78,7 +87,7 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
   const now = deps.now();
   const day = todayInBangkok(now);
   const window = minuteWindow(now);
-  const result = { processed: 0, sent: 0, failed: 0, uncertain: 0, skipped: 0, left: 0, written: 0, aiCostUsd: 0, requests: 1, limitNotes: 0 };
+  const result = { processed: 0, sent: 0, failed: 0, uncertain: 0, skipped: 0, left: 0, written: 0, aiCostUsd: 0, requests: 1, limitNotes: 0, pushed: 0 };
   // Appointments never hold up the job reminders: a failed read sends the jobs alone and is logged.
   const [jobsDue, appointmentsDue] = await Promise.all([deps.jobsAt(day, window.from, window.to),
     deps.appointmentsAt ? deps.appointmentsAt(day).catch(() => { console.error('job-reminders: appointments could not be read'); return []; }) : []]);
@@ -105,7 +114,7 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
     const jobs = byUser.get(userId)!.sort((a, b) => String(a.remindTime).localeCompare(String(b.remindTime)));
     result.processed += jobs.length;
     const account = accounts.get(userId);
-    if (!account?.lineUserId) { result.skipped += jobs.length; continue; }
+    if (!account || (!account.lineUserId && !deps.devices)) { result.skipped += jobs.length; continue; }
     const cost = 3 + 2 * jobs.length + (deps.write ? 2 : 0);
     if (used + cost > budget && used > 4) { result.left += jobs.length; continue; }
     const claimed: string[] = [];
@@ -114,6 +123,12 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
       const person = await deps.person(userId);
       if (person.paused) { result.skipped += jobs.length; continue; }
       const tier = reminderTier(plans.get(userId), person.createdAt, now.getTime());
+      const lineUserId = account.lineUserId && !(tier === 'free' && salesLocked(now)) ? account.lineUserId : null;
+      if (!lineUserId) {
+        const done = await pushReminders(deps, userId, jobs, day);
+        used += done.requests; result.pushed += done.pushed; result.skipped += jobs.length - done.pushed;
+        continue;
+      }
       const limit = TIMED_REMINDER_LIMITS[tier];
       const allowed = limit === null ? null : sendableReminders(month.get(userId) ?? jobs, day.slice(0, 7), limit);
       const sendable: ReminderJob[] = [];
@@ -132,11 +147,11 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
       if (capped.length && limit !== null) {
         const key = `remindcap:${userId}:${day.slice(0, 7)}`;
         used += 1;
-        if (await deps.claim(key)) { claimed.push(key); limitNote = reminderLimitMessages(capped, limit, tier === 'free', now); }
+        if (await deps.claim(key)) { claimed.push(key); limitNote = reminderLimitMessages(capped, limit, now); }
       }
       if (!sendable.length && limitNote.length) {
         used += 1;
-        const outcome = await deps.sendLine(account.lineUserId, limitNote);
+        const outcome = await deps.sendLine(lineUserId, limitNote);
         if (outcome === 'accepted') result.limitNotes += 1;
         else if (outcome !== 'unknown') for (const key of claimed) { used += 1; await deps.release(key); }
         continue;
@@ -158,9 +173,9 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
       used += 1;
       // LINE takes five messages a push: the note and its plans card ride along when there is room.
       const withNote = (messages: LineMessage[]) => (limitNote.length && messages.length + limitNote.length <= 5 ? [...messages, ...limitNote] : messages);
-      let outcome = await deps.sendLine(account.lineUserId, withNote(jobReminderMessages(sendable, account.userName, true, lines)));
+      let outcome = await deps.sendLine(lineUserId, withNote(jobReminderMessages(sendable, account.userName, true, lines)));
       // LINE refused the message with buttons: the words alone, once.
-      if (outcome === 'rejected') { used += 1; outcome = await deps.sendLine(account.lineUserId, jobReminderMessages(sendable, account.userName, false, lines)); }
+      if (outcome === 'rejected') { used += 1; outcome = await deps.sendLine(lineUserId, jobReminderMessages(sendable, account.userName, false, lines)); }
       if (outcome === 'accepted') { result.sent += sendable.length; if (limitNote.length) result.limitNotes += 1; }
       // It may have arrived: the claims stay, so nothing comes twice.
       else if (outcome === 'unknown') result.uncertain += sendable.length;
@@ -179,13 +194,34 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
   return result;
 }
 
+/** The reminders of one account to its own devices, each once (the same claim as in LINE). Nothing arrived: a later run tries again. */
+async function pushReminders(deps: JobReminderDependencies, userId: string, jobs: ReminderJob[], day: string): Promise<{ pushed: number; requests: number }> {
+  if (!deps.devices || !deps.push) return { pushed: 0, requests: 0 };
+  let devices = await deps.devices(userId), requests = 1, pushed = 0;
+  const found = devices.length;
+  for (const job of jobs) {
+    if (!devices.length) break;
+    const key = `jobremind:${userId}:${job.id}:${day}:${job.remindTime}`;
+    requests += 1;
+    if (!await deps.claim(key)) continue;
+    const words = job.appointment ? appointmentReminderLine(job.appointment) : plainReminderLine(job);
+    const sent = await Promise.all(devices.map(device => deps.push!(device, timedReminderPush(device, { id: job.id, words, appointment: Boolean(job.appointment) }, `${day}-${job.remindTime}`))));
+    requests += devices.length;
+    devices = devices.filter((_, index) => sent[index] !== 'gone');
+    if (sent.includes('sent')) pushed += 1;
+    else { requests += 1; await deps.release(key); }
+  }
+  if (devices.length < found && deps.keepDevices) { requests += 1; await deps.keepDevices(userId, devices).catch(() => console.error('job-reminders: devices could not be kept')); }
+  return { pushed, requests };
+}
+
 interface JobRowData { data: ReminderJob; user_id: string }
 
 /** The month's reminders are used up: which were not sent, once, and the plans card. */
-export function reminderLimitMessages(capped: ReminderJob[], limit: number, free: boolean, now: Date): LineMessage[] {
+export function reminderLimitMessages(capped: ReminderJob[], limit: number, now: Date): LineMessage[] {
   const names = [...new Set(capped.map(job => job.name || 'งาน'))].slice(0, 3).join(' ');
   return [
-    { type: 'text', text: `เดือนนี้เลขาเตือนใน LINE ครบ ${limit} ครั้งของ${free ? 'บัญชีฟรี' : 'แพ็กเกจ Plus'}แล้วครับ ${names} เลยยังไม่ได้เตือน ถ้าอยากให้เตือนทุกครั้ง อัปเกรดเป็น Pro ได้จากการ์ดด้านล่างครับ` },
+    { type: 'text', text: `เดือนนี้เลขาเตือนใน LINE ครบ ${limit} ครั้งแล้วครับ ${names} เลยยังไม่ได้เตือน ถ้าอยากให้เตือนทุกครั้ง สมัคร Pro ได้จากการ์ดด้านล่างครับ` },
     buildLineUpgradeCard('reminders', now),
   ];
 }
@@ -257,6 +293,9 @@ export const jobReminderDatabase: JobReminderDependencies = {
   claim: claimDelivery,
   release: releaseDelivery,
   sendLine: (lineUserId, messages) => attemptDelivery(() => sendLineMessagesOutcome(lineUserId, messages, randomUUID())),
+  devices: loadDevices,
+  push: (device, message) => sendPush(device, message),
+  keepDevices: saveDevices,
   write: jobs => writeReminderLines(jobs, { apiKey: process.env.GEMINI_API_KEY?.trim() }),
 };
 

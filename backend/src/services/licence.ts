@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from '../config/supabase.js';
 import { HttpError } from '../http/guard.js';
 import type { PlanTier } from '../../../shared/plans.js';
 import { LOCKED_CODE, LOCKED_TEXT, lockStarted, salesAccess, type SalesAccess } from '../../../shared/salesSystem.js';
+import { reminderTierFor } from './reminderPlan.js';
 import { planTierForUser } from './vault.js';
 
 // Who may do what since January 2570 (owner, 2027-01-02: shared/salesSystem.ts). The server decides; the app only shows it.
@@ -65,7 +66,8 @@ export async function requireAddingId(userId: string, now = Date.now()): Promise
 }
 /** Whether LINE and เลขา answer this account. Free before the lock: no reads at all. */
 export async function assistantOpenFor(userId: string, now = Date.now()): Promise<boolean> {
-  return !salesLocked(now) || (await accessOfId(userId, now)).assistant;
+  // The plan decides (a trial counts as Pro); whether it has paid once does not.
+  return !salesLocked(now) || (await reminderTierFor(userId)) !== 'free';
 }
 
 /**

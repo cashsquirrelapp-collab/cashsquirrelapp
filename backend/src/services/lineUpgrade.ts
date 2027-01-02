@@ -1,8 +1,8 @@
-import { PLAN_LIMITS, spaceLabel, type PaidTier, type PlanTier } from '../../../shared/plans.js';
-import { PLAN_PITCH } from '../../../shared/planPitch.js';
+import { PLAN_PITCH, type SoldPlan } from '../../../shared/planPitch.js';
+import { LICENCE_PRICES, licenceOnSale, licencePriceAt } from '../../../shared/salesSystem.js';
 import { todayInBangkok } from '../../../shared/dueJobs.js';
 import { inFirstWeek } from '../../../shared/firstWeek.js';
-import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, planPriceDetails, proPriceDetails } from '../../../shared/proPricing.js';
+import { proPriceDetails } from '../../../shared/proPricing.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { patchPrivate } from '../repositories/accounts.js';
 import { freeMonthlyTokens } from './lineFirst.js';
@@ -10,20 +10,23 @@ import type { LineMessage } from './line.js';
 import { LINE_CARD_COLORS as C, lineAppLink } from './lineCards.js';
 import { LINE_PLAN_CARD_FOLDER, LINE_PLAN_CARD_IMAGES } from './linePlanCardImages.js';
 
-// Plus and Pro in LINE (owner, 2026-11-16: "เอาโฆษณาแบบพวกการเติมโปรเนี่ยลงในไลน์ด้วยนะ ... กดปุ่มแบบสมัครสมาชิกโปร ... ให้มัน
-// สมัครง่ายมากขึ้น"; chose "ตอนโทเคนหมด + ในเมนู"). One card with both plans and a button each that opens the plans page in
-// LINE with that plan chosen. It comes when an account without a paid plan reaches a limit, when someone types แพ็กเกจ / สมัคร Pro / อัปเกรด or presses it in เมนูเพิ่มเติม, and at most once a
-// week under an answer, never in the first week. Only ever in a reply to the person's own message: never pushed (no LINE quota).
+// ซื้อขาด and Pro in LINE (owner, 2026-11-16: "เอาโฆษณาแบบพวกการเติมโปรเนี่ยลงในไลน์ด้วยนะ ... ให้มันสมัครง่ายมากขึ้น"; the two
+// plans of 2027-01-02, shared/salesSystem.ts). A card each, with a button that opens the plans page in LINE with that plan
+// chosen. They come when an account without a paid plan reaches a limit, when someone types แพ็กเกจ / สมัคร Pro / อัปเกรด or
+// presses it in เมนูเพิ่มเติม, with the week's notice and where LINE is not in the account's plan (services/lineSales.ts), and at
+// most once a week under an answer, never in the first week. Only ever in a reply to the person's own message: never pushed.
 
-export type UpgradeReason = 'out' | 'menu' | 'weekly' | 'reminders';
+export type UpgradeReason = 'out' | 'menu' | 'weekly' | 'reminders' | 'pro' | 'notice';
 /** The card under an answer comes at most this often per account. */
 export const UPGRADE_EVERY_MS = 7 * 86_400_000;
 
 const ALT: Record<UpgradeReason, string> = {
   out: 'เดือนนี้ใช้เลขาครบสิทธิ์แล้ว',
-  menu: 'แพ็กเกจ Free Plus และ Pro',
-  weekly: 'ใช้เลขาได้มากขึ้นกับ Plus และ Pro',
+  menu: 'แพ็กเกจของ Krarok',
+  weekly: 'แพ็กเกจของ Krarok',
   reminders: 'เดือนนี้เตือนใน LINE ครบโควต้าแล้ว',
+  pro: 'LINE และเลขาอยู่ในแพ็กเกจ Pro',
+  notice: 'Krarok เริ่มมีค่าใช้งานวันที่ 11 มกราคม',
 };
 
 const baht = (value: number) => `฿${value.toLocaleString('en-US')}`;
@@ -33,43 +36,39 @@ const asset = (path: string) => lineAppLink(path)?.uri;
 // มันไม่ค่อยสวย ไม่ค่อยเป็นระเบียบ ... ไม่น่าเชื่อถือ ไม่น่าเติม ... ไม่ต้องพรีเซนต์ทุกอย่าง ... การพรีเซนต์ราคาที่มันถูกแบบเป็นจิตวิทยา").
 // Design B, the member card (owner, 2026-12-16: "พวกฟังก์ชัน Pro ฟังก์ชัน Plus อ่ะกูไม่ชอบเลย มันดูเหมือน AI เกิน มันดูไม่พรีเมียม
 // ดูไม่แพง ดูไม่น่าเติม", then picked "B" of three drawn options): white, and on top the plan as a flat member card in its own
-// colour (Pro black with gold, Plus CI orange, Free warm sand), เลขากระรอก in the plan's outfit (the app's own pictures, never
+// colour (Pro black with gold, ซื้อขาด CI orange), เลขากระรอก in the plan's outfit (the app's own pictures, never
 // redrawn), what is special in one line; then four short rows, the same on every card so they compare; then the price with
 // what it comes to a day, and the button. No gradients, no icons, no pills.
 type Look = { card: string; border: string; ring: string; label: string; soft: string; button: string; buttonInk: string; buttonLine: string; outfit: string };
 /** The squirrel pictures are 520 × 520, transparent: the app's own Mascot as it looks on each plan (scripts/line-plan-squirrels). */
 export const PLAN_OUTFIT_RATIO = '1:1';
-export const PLAN_CARD_LOOKS: Record<'pro' | 'plus' | 'free', Look> = {
+export const PLAN_CARD_LOOKS: Record<SoldPlan, Look> = {
   pro: { card: '#141110', border: '#3A2E25', ring: '#D9B26A4D', label: '#D9B26A', soft: '#FFFFFFBF', button: '#A63F1B', buttonInk: '#FFFFFF', buttonLine: '#A63F1B', outfit: '/plans/squirrel-pro-v2.png' },
-  plus: { card: '#C24A16', border: '#C24A16', ring: '#FFFFFF33', label: '#FFFFFF', soft: '#FFFFFFD9', button: '#1C1917', buttonInk: '#FFFFFF', buttonLine: '#1C1917', outfit: '/plans/squirrel-plus-v2.png' },
-  free: { card: '#F3ECE4', border: '#E8DED3', ring: '#A63F1B26', label: '#1C1917', soft: '#6B5D52', button: '#FFFFFF', buttonInk: '#1C1917', buttonLine: '#D6CFC7', outfit: '/plans/squirrel-free-v2.png' },
+  web: { card: '#C24A16', border: '#C24A16', ring: '#FFFFFF33', label: '#FFFFFF', soft: '#FFFFFFD9', button: '#1C1917', buttonInk: '#FFFFFF', buttonLine: '#1C1917', outfit: '/plans/squirrel-plus-v2.png' },
 };
 /** The words under the member card. */
 export const PLAN_CARD_INK = { ink: '#1C1917', muted: '#7D7772', line: '#EFECE8' } as const;
 
-/** The four rows every card shows, so the three compare: what is used most, in a month (shared/plans.ts PLAN_LIMITS). */
-const L = PLAN_LIMITS;
-const perMonth = (value: number | null, unit: string) => (value === null ? 'ไม่จำกัด' : `${value} ${unit}/เดือน`);
-const CARD_ROWS: readonly { label: string; value: (tier: PlanTier) => string }[] = [
-  { label: 'ตั้งเตือนใน LINE', value: tier => perMonth(L[tier].timedRemindersPerMonth, 'ครั้ง') },
-  { label: 'อ่านบิลและสลิป', value: tier => perMonth(L[tier].billReadsPerMonth, 'ใบ') },
-  { label: 'ออกเอกสารให้ลูกค้า', value: tier => perMonth(L[tier].documentsPerMonth, 'ฉบับ') },
-  { label: 'คลังเก็บเอกสาร', value: tier => spaceLabel(L[tier].vaultBytes) },
+/** The four rows both cards show, so they compare: what both have, then what only Pro has (shared/planPitch.ts PLAN_COMPARE). */
+const CARD_ROWS: readonly { label: string; value: (plan: SoldPlan) => string }[] = [
+  { label: 'บอร์ดงานและปฏิทินบนเว็บ', value: () => 'ได้' },
+  { label: 'เชื่อม Google Sheets', value: () => 'ได้' },
+  { label: 'ใช้ผ่าน LINE', value: plan => (plan === 'pro' ? 'ได้' : 'ไม่รวม') },
+  { label: 'คุยกับเลขา อ่านบิล', value: plan => (plan === 'pro' ? 'ได้' : 'ไม่รวม') },
 ];
-/** What is special about each plan, in one box: its title, then what it brings, short. */
-export const PLAN_CARD_HIGHLIGHT: Record<PlanTier, { title: string; lines: string }> = {
-  pro: { title: 'เลขาดูแลครบ ไม่ต้องนับโควต้า', lines: 'ตั้งเตือนและอ่านบิลไม่จำกัด\nผู้ช่วยภาษีพาไปยื่น · รายงานกำไร' },
-  plus: { title: 'เลขาทักทุกเช้า 8 โมง', lines: 'บอกงานที่ต้องส่งและเงินที่ควรเข้า\nข้อความตามเงินลูกค้า · โลโก้บนเอกสาร' },
-  free: { title: 'จดเงินใน LINE ได้ไม่จำกัด', lines: 'พิมพ์บอกก็จดให้ · เชื่อม Google Sheets\nลงปฏิทินได้ไม่จำกัด' },
+/** What is special about each, in one box: its title, then what it brings, short. */
+export const PLAN_CARD_HIGHLIGHT: Record<SoldPlan, { title: string; lines: string }> = {
+  pro: { title: 'เลขาดูแลงานให้ใน LINE', lines: 'ได้สิทธิ์ซื้อขาดด้วย ไม่ต้องจ่ายเพิ่ม\nเลิก Pro แล้วยังใช้บนเว็บต่อได้' },
+  web: { title: 'จ่ายครั้งเดียว ใช้บนเว็บได้ตลอด', lines: 'จัดการงาน จัดการเงิน และออกเอกสารบนเว็บ\nแจ้งเตือนผ่านเว็บ ไม่รวม LINE และเลขา' },
 };
 
 function planBubble(opts: PlanCardFacts) {
-  const look = PLAN_CARD_LOOKS[opts.tier];
+  const look = PLAN_CARD_LOOKS[opts.plan];
   const ink = PLAN_CARD_INK;
   const outfit = asset(look.outfit);
   const link = lineAppLink(opts.button.path, opts.button.label);
   const tap = link ? { action: { type: 'uri', ...link } } : {};
-  const special = PLAN_CARD_HIGHLIGHT[opts.tier];
+  const special = PLAN_CARD_HIGHLIGHT[opts.plan];
   const ring = (size: number, end: number, top: number) => ({ type: 'box', layout: 'vertical', position: 'absolute', width: `${size}px`, height: `${size}px`,
     offsetEnd: `${end}px`, offsetTop: `${top}px`, cornerRadius: `${size}px`, borderWidth: '1px', borderColor: look.ring, contents: [{ type: 'filler' }] });
   // The member card: the plan's colour, two thin rings, เลขากระรอก at the bottom right, the name large.
@@ -91,7 +90,7 @@ function planBubble(opts: PlanCardFacts) {
   };
   const rows = CARD_ROWS.map(row => ({ type: 'box', layout: 'horizontal', paddingTop: '7px', paddingBottom: '7px', contents: [
     { type: 'text', text: row.label, size: 'sm', color: ink.muted, flex: 1, wrap: false },
-    { type: 'text', text: row.value(opts.tier), size: 'sm', color: ink.ink, flex: 0, wrap: false, align: 'end' },
+    { type: 'text', text: row.value(opts.plan), size: 'sm', color: ink.ink, flex: 0, wrap: false, align: 'end' },
   ] }));
   const price = {
     type: 'box', layout: 'horizontal', margin: 'lg', alignItems: 'center', contents: [
@@ -118,8 +117,7 @@ function planBubble(opts: PlanCardFacts) {
           ...rows,
           { type: 'text', text: special.lines, size: 'xxs', color: ink.muted, wrap: true, margin: 'sm' },
           price,
-          ...(opts.year ? [{ type: 'text', text: opts.year, size: 'xxs', color: ink.muted, wrap: true, margin: 'md' }] : []),
-          { type: 'text', text: opts.note, size: 'xxs', color: ink.muted, wrap: true, margin: opts.year ? 'xs' : 'md' },
+          { type: 'text', text: opts.note, size: 'xxs', color: ink.muted, wrap: true, margin: 'md' },
         ] },
       ],
     },
@@ -132,37 +130,25 @@ const perDay = (month: number) => `ตกวันละไม่ถึง ${bah
 
 /** What one plan card says: every word and figure on it (the picture of it is made from exactly this). */
 export type PlanCardFacts = {
-  tier: PlanTier; ribbon: string; name: string; price: string; per?: string; was?: string; chip: string; year?: string; note: string; button: { label: string; path: string };
+  plan: SoldPlan; ribbon: string; name: string; price: string; per?: string; was?: string; chip: string; note: string; button: { label: string; path: string };
 };
 
-/** Free, Plus and Pro (Pro first), with the prices of the moment. */
+/** Pro first (LINE is Pro's), then ซื้อขาด, with the prices of the moment. */
 export function planCardFacts(now: Date = new Date()): PlanCardFacts[] {
-  const pro = proPriceDetails('month', now);
+  const pro = proPriceDetails('month', now), web = licencePriceAt(now);
   const fee = 'ราคายังไม่รวมค่าธรรมเนียมชำระเงิน แสดงยอดก่อนกดจ่าย';
-  const open = (tier: PaidTier) => (tier === 'plus' ? PLUS_CHECKOUT_OPEN : PRO_CHECKOUT_OPEN);
-  // The month leads, the smallest figure (owner, 2026-12-05: "impression แรกคือตัวเลขที่น้อย"), with what it comes to a day; the
-  // year is told as what it comes to a month. A crossed-out price only when the month really is on sale.
-  const priced = (tier: PaidTier) => {
-    const month = planPriceDetails(tier, 'month', now)!;
-    const year = open(tier).year ? planPriceDetails(tier, 'year', now) : undefined;
-    const monthSale = tier === 'pro' && pro.saving > 0;
-    return {
-      price: baht(month.price), per: '/เดือน', chip: perDay(month.price),
-      ...(monthSale ? { was: baht(pro.regular) } : {}),
-      ...(year && year.saving > 0 ? { year: `จ่ายรายปี เดือนละไม่ถึง ${baht(Math.ceil(year.price / 12))} · ประหยัด ${baht(year.saving)}` } : {}),
-    };
-  };
   return [
-    { tier: 'pro', ribbon: 'แนะนำ', name: 'Pro', ...priced('pro'), note: fee, button: { label: 'สมัคร Pro', path: '/plans?tier=pro' } },
-    { tier: 'plus', ribbon: 'ยอดนิยม', name: 'Plus', ...priced('plus'), note: fee, button: { label: 'สมัคร Plus', path: '/plans?tier=plus' } },
-    { tier: 'free', ribbon: 'เริ่มต้น', name: 'Free', price: '฿0', per: 'ตลอดไป', chip: 'ใช้ได้ตลอด ไม่ต้องผูกบัตร', note: 'ใช้ได้เลยตอนนี้ อัปเกรดเมื่อไหร่ก็ได้',
-      button: { label: 'ดูแพ็กเกจทั้งหมด', path: '/plans' } },
+    { plan: 'pro', ribbon: 'ใช้ใน LINE ได้', name: 'Pro', price: baht(pro.price), per: '/เดือน', chip: perDay(pro.price),
+      ...(pro.saving > 0 ? { was: baht(pro.regular) } : {}), note: fee, button: { label: 'สมัคร Pro', path: '/plans?tier=pro' } },
+    { plan: 'web', ribbon: 'ใช้บนเว็บเท่านั้น', name: 'ซื้อขาด', price: baht(web.price), per: 'ครั้งเดียว',
+      ...(licenceOnSale(now) ? { was: baht(LICENCE_PRICES.regular.price), chip: 'ราคานี้ถึง 10 ม.ค. 2570' } : { chip: 'ไม่มีค่าใช้จ่ายรายเดือน' }),
+      note: fee, button: { label: 'ซื้อขาด', path: '/plans?tier=web' } },
   ];
 }
 
 /** Everything a card's picture shows, as one string: the picture is used only while it still says exactly this. */
 export function planCardWords(facts: PlanCardFacts): string {
-  return JSON.stringify({ ...facts, lead: PLAN_PITCH[facts.tier].lead, special: PLAN_CARD_HIGHLIGHT[facts.tier], rows: CARD_ROWS.map(row => [row.label, row.value(facts.tier)]) });
+  return JSON.stringify({ ...facts, lead: PLAN_PITCH[facts.plan].lead, special: PLAN_CARD_HIGHLIGHT[facts.plan], rows: CARD_ROWS.map(row => [row.label, row.value(facts.plan)]) });
 }
 
 // The card as a picture in the CI typeface (owner, 2026-12-14: "อยากได้ฟอนต์ของเรา ... เรียบหรูมากกว่า"): LINE writes a card's
@@ -170,24 +156,25 @@ export function planCardWords(facts: PlanCardFacts): string {
 // the whole picture opens the plans page. When a price or limit changes and the picture no longer says the same, the card
 // goes back to LINE's own words until the pictures are drawn again (tests/line-upgrade.test.ts says so before a deploy).
 function planPicture(facts: PlanCardFacts) {
-  const picture = LINE_PLAN_CARD_IMAGES[facts.tier];
-  const url = picture.words === planCardWords(facts) ? asset(`${LINE_PLAN_CARD_FOLDER}/${picture.file}`) : undefined;
+  const words = planCardWords(facts);
+  const picture = LINE_PLAN_CARD_IMAGES.find(one => one.words === words);
+  const url = picture ? asset(`${LINE_PLAN_CARD_FOLDER}/${picture.file}`) : undefined;
   const link = lineAppLink(facts.button.path, facts.button.label);
-  if (!url || !link) return null;
+  if (!picture || !url || !link) return null;
   return {
     type: 'bubble', size: 'mega',
     hero: { type: 'image', url, size: 'full', aspectRatio: `${picture.width}:${picture.height}`, aspectMode: 'cover', action: { type: 'uri', ...link } },
   };
 }
 
-/** Free, Plus and Pro as cards side by side (Pro first), the prices of the moment, each opening the plans page. */
+/** Pro and ซื้อขาด as cards side by side, the prices of the moment, each opening the plans page. */
 export function buildLineUpgradeCard(reason: UpgradeReason, now: Date = new Date(), opts: { pictures?: boolean } = {}): LineMessage {
   const facts = planCardFacts(now);
   const bubbles = facts.map(fact => (opts.pictures === false ? null : planPicture(fact)) ?? planBubble(fact));
   const [p, q] = facts;
   return {
     type: 'flex',
-    altText: `${ALT[reason]} · Plus ${q.price}${q.per} หรือ Pro ${p.price}${p.per}`,
+    altText: `${ALT[reason]} · ซื้อขาด ${q.price} หรือ Pro ${p.price}${p.per}`,
     contents: { type: 'carousel', contents: bubbles },
   } as LineMessage;
 }

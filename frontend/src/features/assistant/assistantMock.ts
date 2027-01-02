@@ -67,7 +67,7 @@ export type MessageDraftCard = { kind: 'message_draft'; id: string; title: strin
 /** SheetAskCard: เลขา's questions about a sheet just connected (labs/sheetAsk.ts), made on this device, never sent to or
  *  stored by the server. */
 /** Past a plan's monthly count: Plus and/or Pro, each with its price and a button into the plans page (2026-12-04). */
-export type UpgradeCard = { kind: 'upgrade'; what: 'bills' | 'excel' | 'tokens'; tiers: ('plus' | 'pro')[] };
+export type UpgradeCard = { kind: 'upgrade'; what: 'bills' | 'excel' | 'tokens'; tiers: 'pro'[] };
 export type ChatCard = UpgradeCard | ProjectCard | DocumentCard | ClientLinkCard | SummaryCard | MoneyChartCard | ConfirmCard | LineChatCard | NavigationCard | QuestionsCard | OfficialLinkCard | RenameCard | AttachCard | VaultDeleteCard | SourcesCard | MessageDraftCard | SheetAskCard;
 
 /** `failed` + `question`: a send that did not go through, kept so it can be retried. */

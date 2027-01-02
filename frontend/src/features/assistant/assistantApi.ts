@@ -266,7 +266,7 @@ export function createLiveTransport(options: { account: string; status: Assistan
           const used = code === 'ai_tokens_used' || code === 'ai_trial_used' ? balance.remaining : 0;
           balance = { ...balance, remaining: balance.remaining - used };
           // A free account out of questions gets Plus and Pro offered right under the answer (owner, 2026-12-04).
-          const cards: ChatCard[] | undefined = code === 'ai_trial_used' ? [{ kind: 'upgrade', what: 'tokens', tiers: ['plus', 'pro'] }] : undefined;
+          const cards: ChatCard[] | undefined = code === 'ai_trial_used' ? [{ kind: 'upgrade', what: 'tokens', tiers: ['pro'] }] : undefined;
           return { text: (error as Error).message, tokensUsed: used, ...(cards ? { cards } : {}) };
         }
         throw new AssistantRequestError((error as Error).message || 'offline');

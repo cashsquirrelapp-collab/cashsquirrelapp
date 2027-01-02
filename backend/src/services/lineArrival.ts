@@ -22,7 +22,7 @@ import { LINE_READY_TEXT } from './lineTry.js';
 // before this gets the card first, with one button that agrees and sends their own words on.
 
 /** A new wording of the terms gets a new number, and everyone without an account sees it again. */
-export const NOTICE_VERSION = 1;
+export const NOTICE_VERSION = 2;
 const noticeKey = (lineUserId: string) => `line-notice:${NOTICE_VERSION}:${lineKeyOf(lineUserId)}`;
 const beginKey = (lineUserId: string) => `line-begin:${NOTICE_VERSION}:${lineKeyOf(lineUserId)}`;
 const openKey = (lineUserId: string) => `line-open:${lineKeyOf(lineUserId)}`;

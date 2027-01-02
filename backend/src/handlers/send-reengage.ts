@@ -12,6 +12,7 @@ import { reengageProfile, rewriteReengage, type RewriteResult } from '../service
 import { todayInBangkok } from '../services/lineReminders.js';
 import { checkLinkedAccountWriteAccess, type LinkedAccountWriteAccess } from '../services/linkedAccountAccess.js';
 import { neverSent, notificationOutcomeCounts, recordChannelOutcome } from '../services/notificationOutcome.js';
+import { assistantOpenFor, salesLocked } from '../services/licence.js';
 import { stagingLineAllowed } from '../security/staging.js';
 import { sendWht50ReminderPayload, type Wht50SendOutcome } from './send-wht50-reminder.js';
 
@@ -23,7 +24,7 @@ import { sendWht50ReminderPayload, type Wht50SendOutcome } from './send-wht50-re
 // Since 2026-12-07 (owner: "รู้ลักษณะนิสัยเขา", "คุมต้นทุนให้น้อยที่สุด"): every other message's
 // line comes from the person's own records (฿0), and when เลขา remembers how they like to be spoken to, the
 // cheapest model rewrites the line in their way (services/reengageWriter.ts, about ฿0.02). Reading the records and the
-// memories is 2 more requests, the rewrite at most 2 (its one retry): 10 per account.
+// memories is 2 more requests, the rewrite at most 2 (its one retry), and the plan 2 since the lock: 12 per account.
 
 export interface ReengageAccount { user_id: string; notif_settings: (ReengageState & { lineUserId?: string | null }) | null }
 export interface ReengageDependencies {
@@ -32,6 +33,8 @@ export interface ReengageDependencies {
   listAccounts(): Promise<ReengageAccount[]>;
   appSeen(userIds: string[]): Promise<Map<string, string>>;
   checkAccess(userId: string): Promise<LinkedAccountWriteAccess>;
+  /** Whether LINE answers this account (services/licence.ts): since 11 Jan 2570 only Pro's are said hello to. */
+  open?(userId: string): Promise<boolean>;
   claim(key: string): Promise<boolean>;
   release(key: string): Promise<void>;
   markSent(userId: string, patch: Record<string, unknown>): Promise<void>;
@@ -44,7 +47,7 @@ export interface ReengageDependencies {
 }
 
 export const REENGAGE_REQUEST_BUDGET = 44;
-export const REENGAGE_ACCOUNT_RESERVE = 10;
+export const REENGAGE_ACCOUNT_RESERVE = 12;
 const PRESENCE_CHUNK = 150;
 
 const defaults: ReengageDependencies = {
@@ -70,6 +73,7 @@ const defaults: ReengageDependencies = {
     return seen;
   },
   checkAccess: checkLinkedAccountWriteAccess,
+  open: userId => assistantOpenFor(userId),
   claim: claimDelivery, release: releaseDelivery,
   markSent: (userId, patch) => patchPrivate(userId, patch),
   send: sendWht50ReminderPayload,
@@ -116,6 +120,10 @@ export function createReengageHandler(deps: ReengageDependencies = defaults): Ha
           used += 2;
           const access = await deps.checkAccess(account.user_id);
           if (!access.allowed) { if (access.status === 503) outcomes.failed += 1; else skipped += 1; continue; }
+          if (deps.open && salesLocked(now)) {
+            used += 2;
+            if (!await deps.open(account.user_id)) { skipped += 1; continue; }
+          }
           used += 1;
           if (!await deps.claim(key)) { skipped += 1; continue; }
           const streak = currentStreak(state);

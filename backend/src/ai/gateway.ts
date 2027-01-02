@@ -101,6 +101,8 @@ export interface AssistantRequest {
   plan: PromptSlots['plan'];
   /** The paid plan is Plus (shared/plans.ts): เลขา tells Plus's limits. */
   planTier?: 'plus';
+  /** A new account's free week of Pro (shared/trial.ts). */
+  week?: true;
   /** How far เลขา thinks on this plan (shared/aiBrain.ts); deepLeft: โหมดคิดละเอียด answers left this month (null = no limit).
    *  Absent: as before, no limit. Recording, documents, edits, deletes and files are never limited. */
   brain?: { tier: BrainTier; deepLeft: number | null };
@@ -765,7 +767,7 @@ export async function runAssistant(request: AssistantRequest, deps: AssistantDep
     const web = Boolean(decision.web && route === 'chat' && name === 'anthropic' && !asLight && webUses > 0);
     const greeting = request.channel === 'line' ? greetingSaid(deps.now ?? new Date()) : null;
     const system = buildSystemPrompt({
-      route, plan: request.plan, ...(request.planTier ? { tier: request.planTier } : {}), trialLeft: request.trialLeft, tokensLeft: request.tokensLeft,
+      route, plan: request.plan, ...(request.planTier ? { tier: request.planTier } : {}), ...(request.week ? { week: true as const } : {}), trialLeft: request.trialLeft, tokensLeft: request.tokensLeft,
       accountName: request.accountName, communicationProfile: request.communicationProfile, ...(request.talkMode ? { talkMode: request.talkMode } : {}), memories: request.memories,
       nowLocal: bangkokNow(deps.now), daysAhead: daysAheadLine(deps.now), ...(greeting ? { greeting } : {}), pageName: request.pageName, channel: request.channel, knowledge, founder, accounting: accounting?.text, accountContext: context,
       offer: offerLine(offerState(request.text, request.history)),

@@ -59,10 +59,10 @@ export function safeLineDestination(value: unknown): string | undefined {
     // From the LINE menu's ส่งสลิป tile (owner, 2026-12-03): the chat points at its attach button for several slips at once.
     if (url.searchParams.get('attach') === 'slips') query.set('attach', 'slips');
   }
-  // The plans page from LINE's Plus / Pro card (services/lineUpgrade.ts): which plan to show first.
+  // The plans page from LINE's plan cards (services/lineUpgrade.ts): which plan to show first.
   if (url.pathname === '/plans') {
     const tier = url.searchParams.get('tier');
-    if (tier === 'plus' || tier === 'pro') query.set('tier', tier);
+    if (tier === 'web' || tier === 'pro') query.set('tier', tier);
   }
   query.set('from', 'line');
   return `${url.pathname}?${query}`;

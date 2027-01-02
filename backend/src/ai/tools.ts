@@ -500,7 +500,7 @@ async function applyJobReminder(args: Record<string, unknown>, record: Record<st
       // One count for job and appointment reminders (owner, 2026-12-12).
       const usedByOthers = timedReminderCount([...(user.jobs || []), ...remindersInMonth(appointmentsOf(user.settings), day.slice(0, 7))], day.slice(0, 7), jobId);
       if (limit !== null && usedByOthers >= limit) {
-        return (`${tier === 'free' ? 'บัญชีฟรี' : 'แพ็กเกจ Plus'}ตั้งเตือนเข้า LINE แบบระบุเวลาได้เดือนละ ${limit} ครั้ง เดือนนี้ตั้งครบแล้ว ยังตั้งวันที่เตือนในแอปได้ตามเดิม`);
+        return (`บัญชีนี้ตั้งเตือนเข้า LINE แบบระบุเวลาได้เดือนละ ${limit} ครั้ง เดือนนี้ตั้งครบแล้ว ยังตั้งวันที่เตือนในแอปได้ตามเดิม`);
       }
       record.remindTime = time;
       const line = { label: 'เตือนใน LINE', value: `${thaiDate(day)} เวลา ${time} น.` };

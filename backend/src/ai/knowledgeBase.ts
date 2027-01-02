@@ -1,8 +1,8 @@
 import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
-import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, PRO_MONTH_REGULAR_FROM, planPriceDetails, type ProPeriod, PRO_MONTH_RENEWAL_STEP, proMonthPromoRunning, proPriceParts } from '../../../shared/proPricing.js';
+import { PRO_CHECKOUT_OPEN, PRO_MONTH_REGULAR_FROM, planPriceDetails, type ProPeriod, PRO_MONTH_RENEWAL_STEP, proMonthPromoRunning, proPriceParts } from '../../../shared/proPricing.js';
 import { proTokensOnSale } from '../../../shared/proTokens.js';
 import { PLAN_LIMITS, spaceLabel } from '../../../shared/plans.js';
-import { PLUS_PRICE } from '../../../shared/proPricing.js';
+import { LICENCE_PRICES, licenceOnSale, licencePriceAt } from '../../../shared/salesSystem.js';
 import { freeMonthlyTokens } from '../services/lineFirst.js';
 
 /** The Pro prices in words for เลขา, at that time: the shown price, the payment fee and the amount paid, only for the
@@ -18,11 +18,11 @@ export function proPlanText(now: Date | number = Date.now()): string {
   const long = (['quarter', 'year'] as const).filter(period => PRO_CHECKOUT_OPEN[period])
     .map(period => { const d = planPriceDetails('pro', period, now)!; return ', ฿' + baht(d.price) + ' + ฿' + d.fee + (period === 'year' ? '/ปี' : '/3 เดือน') + ' (ยอดชำระ ฿' + baht(d.total) + ', ถูกกว่าจ่ายรายเดือน ' + d.savingPct + '%)' + tokens(period); }).join('');
   const closed = PRO_CHECKOUT_OPEN.quarter || PRO_CHECKOUT_OPEN.year ? '; แพ็กเกจ 6 เดือนปิดรับชั่วคราว ผู้ที่ซื้อไว้แล้วใช้สิทธิ์ได้จนครบกำหนด'
-    : '; ตอนนี้เปิดขายเฉพาะรายเดือน แพ็กเกจที่จ่ายล่วงหน้าปิดรับชั่วคราว ผู้ที่ซื้อไว้แล้วใช้สิทธิ์ได้จนครบกำหนด';
+    : '; จ่ายเป็นรายเดือนอย่างเดียว ไม่มีรายปี ผู้ที่ซื้อแบบ 3 เดือนหรือ 1 ปีไว้แล้วใช้สิทธิ์ได้จนครบกำหนด';
   return (proMonthPromoRunning(now) ? 'ราคาโปรโมชั่น ฿' : 'ราคา ฿') + baht(month.price) + '/เดือน + ค่าธรรมเนียมชำระเงิน ฿' + month.fee + ' (ยอดชำระ ฿' + baht(month.total) + ')' + tokens('month')
     + (proMonthPromoRunning(now) ? ' (สิ้นสุดวันที่ 16 พ.ย. 2569 เวลา 03:00 น.; จากนั้นรายเดือน ฿' + step.price + ' + ค่าธรรมเนียม ฿' + step.fee + ' ยอดชำระ ฿' + step.total + ')' : '')
     + long + closed
-    + '; ทุกอย่างใน Plus และ: ส่งบิล สลิป ใบเสร็จให้เลขาอ่านและเก็บได้ไม่จำกัด (PDF ไฟล์ละไม่เกิน ' + PLAN_LIMITS.pro.pdfPagesPerFile + ' หน้า); คลังเอกสาร ' + spaceLabel(PLAN_LIMITS.pro.vaultBytes)
+    + '; ได้สิทธิ์ซื้อขาดไปด้วย เลิก Pro แล้วยังใช้บนเว็บต่อได้ ไม่ต้องจ่ายเพิ่ม; ทุกอย่างในแบบซื้อขาด และ: ใช้ผ่าน LINE; คุยกับเลขา; ส่งบิล สลิป ใบเสร็จให้เลขาอ่านและเก็บได้ไม่จำกัด (PDF ไฟล์ละไม่เกิน ' + PLAN_LIMITS.pro.pdfPagesPerFile + ' หน้า); คลังเอกสาร ' + spaceLabel(PLAN_LIMITS.pro.vaultBytes)
     + '; นำเข้าไฟล์ Excel ด้วยเลขา ' + PLAN_LIMITS.pro.excelImportsPerMonth + ' ไฟล์ต่อเดือน; ตั้งเตือนใน LINE ตามเวลาที่เลือกได้ไม่จำกัด; รายงานแยกช่วงเวลา; หน้าภาษี (ผู้ช่วยภาษี พาไปยื่น ภ.ง.ด.94 และ 90 และถามเลขาเรื่องภาษี) และเตือนช่วงยื่นภาษี; ไม่บอกลูกค้าเป็นจำนวนโทเคน';
 }
 
@@ -48,24 +48,20 @@ function feature(entry: Omit<AppFeature, 'status'>): AppFeature {
 }
 
 export const KNOWLEDGE_BASE = {
-  version: 'kb-2026-12-24.1',
+  version: 'kb-2027-01-02.1',
   route_pattern: '/{page}/{workspace}; workspace is the current permitted workspace slug, never invent it.',
-  availability: 'ส่วนที่เปิดให้ผู้ใช้ทุกคนตามเมนูของผู้ใช้ทั่วไป ส่วนอื่นยังไม่เปิดให้ใช้งาน เลขากระรอก, LINE, แจ้งเตือน และชำระเงินขึ้นกับแพ็กเกจของบัญชี (Free / Plus / Pro) การเชื่อมบัญชี และสถานะบริการจริง',
+  availability: 'ส่วนที่เปิดให้ผู้ใช้ทุกคนตามเมนูของผู้ใช้ทั่วไป ส่วนอื่นยังไม่เปิดให้ใช้งาน เลขากระรอกและ LINE อยู่ใน Pro แจ้งเตือนและชำระเงินขึ้นกับแพ็กเกจของบัญชี การเชื่อมบัญชี และสถานะบริการจริง',
   plans: {
-    // Free / Plus / Pro (owner, 2026-11-15; shared/plans.ts).
-    // Told in bills, documents, space and Excel files, never tokens (owner, 2026-12-03).
-    get free() {
-      const f = PLAN_LIMITS.free;
-      return 'ฟรี: จดงาน รายรับ รายจ่าย ไม่จำกัด; ส่งบิลหรือสลิปให้เลขาอ่านและเก็บ ' + f.billReadsPerMonth + ' ใบต่อเดือน (PDF นับหน้าละ 1 ใบ อ่านได้ไฟล์ละไม่เกิน ' + f.pdfPagesPerFile + ' หน้า); ออกเอกสาร ' + f.documentsPerMonth
-        + ' ฉบับต่อเดือน; คลังเอกสาร ' + spaceLabel(f.vaultBytes) + '; นำเข้าไฟล์ Excel ด้วยเลขา ' + f.excelImportsPerMonth + ' ไฟล์ต่อเดือน; เชื่อม Google Sheets ได้; ตั้งเตือนใน LINE ตามเวลาที่เลือก ' + f.timedRemindersPerMonth + ' ครั้งต่อเดือน; ไม่มีแจ้งเตือนรายวัน หน้าภาษี และสีแบรนด์บนเอกสาร';
+    // ซื้อขาด and Pro (owner, 2027-01-02; shared/salesSystem.ts). Told in documents, space and what it does, never tokens.
+    get web() {
+      const now = licencePriceAt(), regular = LICENCE_PRICES.regular;
+      return 'ซื้อขาด: จ่ายครั้งเดียว ฿' + now.price + ' + ค่าธรรมเนียมชำระเงิน ฿' + now.fee + ' (ยอดชำระ ฿' + now.total + ')' + (licenceOnSale() ? ' ราคานี้ถึงวันที่ 10 ม.ค. 2570 จากนั้น ฿' + regular.price + ' + ฿' + regular.fee : '')
+        + ' ใช้บนเว็บได้ตลอด: บอร์ดจัดการงาน ปฏิทิน จดงาน รายรับ รายจ่ายไม่จำกัด เชื่อม Google Sheets ออกเอกสารไม่จำกัดพร้อมโลโก้และสีแบรนด์ คลังเอกสาร ' + spaceLabel(PLAN_LIMITS.plus.vaultBytes)
+        + ' และแจ้งเตือนผ่านเว็บเมื่อเพิ่มไว้หน้าจอโฮม; ไม่รวม LINE ไม่รวมเลขา (คุย อ่านบิล) ไม่รวมแจ้งเตือนทาง LINE หน้าภาษี และรายงานแยกช่วงเวลา';
     },
-    get plus() {
-      const p = PLAN_LIMITS.plus;
-      return 'ราคา ฿' + PLUS_PRICE.price + '/เดือน + ค่าธรรมเนียมชำระเงิน ฿' + PLUS_PRICE.fee + ' (ยอดชำระ ฿' + PLUS_PRICE.total + ')' + (['quarter', 'year'] as const).filter(period => PLUS_CHECKOUT_OPEN[period]).map(period => { const d = planPriceDetails('plus', period)!; return ', ฿' + d.price + ' + ฿' + d.fee + (period === 'year' ? '/ปี' : '/3 เดือน') + ' (ยอดชำระ ฿' + d.total + ', ถูกกว่าจ่ายรายเดือน ' + d.savingPct + '%)'; }).join('') + '; ทุกอย่างใน Free และ: ส่งบิลหรือสลิป '
-        + p.billReadsPerMonth + ' ใบต่อเดือน (PDF ไฟล์ละไม่เกิน ' + p.pdfPagesPerFile + ' หน้า); ออกเอกสารไม่จำกัด ใส่สีและโลโก้แบรนด์ ไม่มีข้อความเครดิตของแอป; คลังเอกสาร ' + spaceLabel(p.vaultBytes) + '; นำเข้าไฟล์ Excel ด้วยเลขา '
-        + p.excelImportsPerMonth + ' ไฟล์ต่อเดือน; เชื่อม Google Sheets; แจ้งเตือน 08:00 วันส่งงานและวันรับเงิน; ตั้งเตือนใน LINE ตามเวลาที่เลือก ' + p.timedRemindersPerMonth + ' ครั้งต่อเดือน; สรุปรายเดือน และติดตามใบ 50 ทวิ; หน้าภาษี เตือนช่วงยื่นภาษี และรายงานแยกช่วงเวลาเป็นของ Pro';
-    },
-    trial: 'สิทธิ์ Pro ตามวันสิ้นสุดที่บัญชีได้รับ; สิทธิ์ใช้เลขากระรอกตรวจจากสถานะปัจจุบัน',
+    free: 'บัญชีที่ยังไม่ได้ซื้อขาดหรือสมัคร Pro: ตั้งแต่วันจันทร์ที่ 11 ม.ค. 2570 ข้อมูลเดิมเปิดดูและแก้ไขได้ตามปกติ แต่เพิ่มงานใหม่ไม่ได้ และใช้ LINE กับเลขาไม่ได้ ก่อนวันนั้นใช้งานได้ตามปกติ',
+    plus: 'Plus ปิดการขายแล้วตั้งแต่ 2 ม.ค. 2570 ผู้ที่จ่ายไว้แล้วใช้สิทธิ์ได้จนครบกำหนด',
+    trial: 'สมาชิกใหม่ (สมัครตั้งแต่ 3 ม.ค. 2570) ใช้ได้ทุกอย่างของ Pro ฟรี 7 วันนับจากวันสมัคร แล้วเลือกซื้อขาดหรือ Pro',
     // The shown price plus the payment fee, as the plans page shows it (owner, 2026-10-25), at the time it is read:
     // the monthly promotion ends on 30 Nov 2569 and from 1 Dec a month is ฿169 + the fee (฿249 was planned before 2026-11-15).
     get pro() { return proPlanText(); },
@@ -162,7 +158,7 @@ export const KNOWLEDGE_BASE = {
         'ที่เอกสาร: แก้ไข, ออกเอกสารต่อ (เช่น ใบแจ้งหนี้ → ใบเสร็จรับเงิน), ดาวน์โหลด PDF, แชร์ให้ลูกค้า (ดาวน์โหลด PDF แล้วส่งเอง หรือ พิมพ์), ขยายเต็มจอ; เมนู ⋯: ทำสำเนา, ลบเอกสาร',
         'ข้อมูลผู้ขาย โลโก้ และลายเซ็นตั้งที่ ตั้งค่า → โปรไฟล์ธุรกิจ',
       ],
-      limits: ['Free สร้างใหม่ได้ ' + PLAN_LIMITS.free.documentsPerMonth + ' ฉบับต่อเดือน; Plus และ Pro ไม่จำกัด', 'เลขาค้นหาเอกสาร เตรียมสร้าง/แก้ไข/ลบใบเสนอราคา ใบแจ้งหนี้ และใบเสร็จรับเงินจากข้อมูลในแชตได้ ต้องตรวจการ์ดและยืนยันก่อนบันทึก ถ้าบันทึกลายเซ็นไว้ในโปรไฟล์ธุรกิจ เอกสารที่เลขาทำจะมีลายเซ็นนั้นเหมือนเอกสารอื่น ถ้ายังไม่มีลายเซ็น ให้อัปโหลดที่ ตั้งค่า → โปรไฟล์ธุรกิจ (เลขาบันทึกรูปลายเซ็นจากแชตให้ไม่ได้); ใบกำกับภาษี และการดาวน์โหลด PDF ทำต่อที่หน้าเอกสาร; เลขาไม่ส่งเอกสารหาลูกค้าแทน'],
+      limits: ['ซื้อขาดและ Pro สร้างใหม่ได้ไม่จำกัด; บัญชีที่ยังไม่ได้เลือกแพ็กเกจ ' + PLAN_LIMITS.free.documentsPerMonth + ' ฉบับต่อเดือน', 'เลขาค้นหาเอกสาร เตรียมสร้าง/แก้ไข/ลบใบเสนอราคา ใบแจ้งหนี้ และใบเสร็จรับเงินจากข้อมูลในแชตได้ ต้องตรวจการ์ดและยืนยันก่อนบันทึก ถ้าบันทึกลายเซ็นไว้ในโปรไฟล์ธุรกิจ เอกสารที่เลขาทำจะมีลายเซ็นนั้นเหมือนเอกสารอื่น ถ้ายังไม่มีลายเซ็น ให้อัปโหลดที่ ตั้งค่า → โปรไฟล์ธุรกิจ (เลขาบันทึกรูปลายเซ็นจากแชตให้ไม่ได้); ใบกำกับภาษี และการดาวน์โหลด PDF ทำต่อที่หน้าเอกสาร; เลขาไม่ส่งเอกสารหาลูกค้าแทน'],
       keywords: ['เอกสาร', 'ใบเสนอราคา', 'ใบแจ้งหนี้', 'ใบเสร็จ', 'ใบเสร็จรับเงิน', 'ใบกำกับภาษี', 'ออกต่อเป็น', 'ภาษีมูลค่าเพิ่ม', 'quotation', 'invoice', 'documents', 'receipt', 'pdf', 'vat'],
       verified_from: 'frontend/src/features/invoices; walked through as an ordinary user 2026-10-24',
     }),
@@ -171,7 +167,7 @@ export const KNOWLEDGE_BASE = {
       description: 'เก็บไฟล์ใบ 50 ทวิ สัญญา PO และหลักฐานรายจ่าย ค้นหา กรอง ผูกกับงาน/รายจ่าย เปิดดู ดาวน์โหลด และแก้ไขข้อมูลไฟล์',
       how_to: ['เปิดเอกสาร → คลังเอกสาร → เพิ่มเอกสาร', 'ระบุประเภทและผูกกับงานหรือรายจ่าย', 'ค้นหา/กรองประเภทหรือปีที่อัปโหลด; เปิดเมนูไฟล์เพื่อดู ดาวน์โหลด แก้ไขข้อมูล หรือลบ', 'ดาวน์โหลดไฟล์ที่แสดงเป็น ZIP รวมแยกโฟลเดอร์ตามงานได้',
         'จากแชตเลขา: ส่งสลิป ใบเสร็จ ใบ 50 ทวิ หรือสัญญา แล้วกด แนบเข้าคลังเอกสาร บนการ์ด; ใน LINE ส่งรูปหรือไฟล์แล้วเลือกประเภทและงาน'],
-      limits: ['พื้นที่เก็บไฟล์: Free ' + spaceLabel(PLAN_LIMITS.free.vaultBytes) + ', Plus ' + spaceLabel(PLAN_LIMITS.plus.vaultBytes) + ', Pro ' + spaceLabel(PLAN_LIMITS.pro.vaultBytes) + ' (ลบไฟล์เก่าแล้วเพิ่มใหม่ได้)', 'รองรับ PDF, JPG, PNG, WEBP ไม่เกิน 10 MB ต่อไฟล์', 'ผลค้นหาของเลขาเป็นข้อมูลรายการไฟล์ ไม่ใช่เนื้อหาที่อ่านจากภาพ/PDF; ห้ามอ้างว่าตรวจเนื้อหาแล้วจากชื่อไฟล์'],
+      limits: ['พื้นที่เก็บไฟล์: ซื้อขาด ' + spaceLabel(PLAN_LIMITS.plus.vaultBytes) + ', Pro ' + spaceLabel(PLAN_LIMITS.pro.vaultBytes) + ' (ลบไฟล์เก่าแล้วเพิ่มใหม่ได้)', 'รองรับ PDF, JPG, PNG, WEBP ไม่เกิน 10 MB ต่อไฟล์', 'ผลค้นหาของเลขาเป็นข้อมูลรายการไฟล์ ไม่ใช่เนื้อหาที่อ่านจากภาพ/PDF; ห้ามอ้างว่าตรวจเนื้อหาแล้วจากชื่อไฟล์'],
       keywords: ['คลังเอกสาร', 'คลังไฟล์', 'vault', 'สัญญา', 'ใบสั่งซื้อ', 'purchase order', 'ไฟล์แนบ', 'อัปโหลด'],
       verified_from: 'frontend/src/features/vault/VaultPage.tsx, VaultTab.tsx',
     }),
@@ -180,7 +176,7 @@ export const KNOWLEDGE_BASE = {
       description: 'ติดตามหนังสือรับรองหัก ณ ที่จ่ายของงานที่รับเงินจริงแล้ว ตามปีภาษีและสถานะใบรับรอง พร้อมเชื่อมไฟล์ในคลัง',
       how_to: ['เปิดเอกสาร → ติดตามใบ 50 ทวิ', 'เลือกปีภาษีและสถานะ แล้วเปิดงานเพื่อแนบ/ดูใบรับรอง', 'รายการไม่มีวันที่รับเงินจริงแยกไว้ในไม่ระบุปีภาษี',
         'ได้ใบ 50 ทวิแล้ว: ส่งรูปหรือ PDF ในแชตเลขา แล้วกด แนบเข้าคลังเอกสาร บนการ์ด (ใน LINE ส่งไฟล์แล้วเลือก ใบ 50 ทวิ และงาน)',
-        'แจ้งเตือนรายเดือนทาง LINE: ตั้งค่า → การแจ้งเตือน → เปิดสวิตช์ การแจ้งเตือนทั้งหมด (50 ทวิ เป็นของ Plus และ Pro)'],
+        'แจ้งเตือนรายเดือนทาง LINE: ตั้งค่า → การแจ้งเตือน → เปิดสวิตช์ การแจ้งเตือนทั้งหมด (50 ทวิ เป็นของ Pro)'],
       limits: ['ระบบจัดงานหัก 1% เป็น e-WHT และไม่นับเป็นรายการรอใบ; เป็นกฎแสดงผลของแอป ไม่ใช่การตรวจยืนยันกับกรมสรรพากร', 'ดูสถานะตามข้อมูลและหลักฐาน ไม่สรุปสิทธิ์เครดิตภาษีจากชื่อไฟล์เพียงอย่างเดียว'],
       // "ใบทวิ 50" / "ทวิ 50": the owner's own word order matched nothing (found by the package D signals, 2026-10-25).
       keywords: ['50 ทวิ', '50ทวิ', 'ทวิ 50', 'ทวิ50', 'ใบทวิ', 'wht50', 'wht', 'withholding', 'หนังสือรับรอง', 'ใบรับรองหัก', 'e-withholding'],
@@ -250,9 +246,9 @@ export const KNOWLEDGE_BASE = {
     feature({
       id: 'notifications', navigation: 'notifications', name_th: 'การแจ้งเตือน', name_en: 'Notifications', route: 'กระดิ่ง และ /settings/{workspace}',
       description: 'สรุปรายเดือน และเตือนครบกำหนดรับเงิน ในแอป (กระดิ่ง) และทางอีเมลหรือ LINE',
-      availability: 'แจ้งเตือนบนเครื่อง (ผ่านเว็บ) ใช้ได้ทุกแพ็กเกจรวมฟรี; เตือน 08:00 ทางอีเมล/LINE เป็นของ Plus และ Pro; สรุปรายเดือนและ 50 ทวิ เป็นของ Plus และ Pro; เตือนช่วงยื่นภาษีเป็นของ Pro; LINE ต้องเชื่อมบัญชีก่อน',
+      availability: 'แจ้งเตือนบนเครื่อง (ผ่านเว็บ) ใช้ได้ทั้งซื้อขาดและ Pro; เตือนทางอีเมล/LINE ทุกเช้า 08:00 สรุปรายเดือน 50 ทวิ และเตือนช่วงยื่นภาษีเป็นของ Pro; LINE ต้องเชื่อมบัญชีก่อน',
       how_to: ['เปิดกระดิ่งเพื่อดูรายการ', 'ตั้งค่า → การแจ้งเตือน → เปิดสวิตช์ การแจ้งเตือนทั้งหมด ครั้งเดียว ได้ทุกอย่างที่แพ็กเกจมี ปิดสวิตช์คือปิดทุกอย่าง', 'เตือนรับเงินส่งทุกเช้า 08:00 สรุปรายเดือนส่งวันที่ 1',
-        'ติดตามใบ 50 ทวิ (Plus และ Pro ที่เชื่อม LINE): รวมอยู่ในสวิตช์ การแจ้งเตือนทั้งหมด; วันที่ 1 ของเดือนประมาณ 08:00 ส่งรายการงานที่รับเงินแล้วอย่างน้อย 7 วันและยังไม่มีใบ 50 ทวิแนบเข้า LINE เมื่อมีรายการค้างเท่านั้น'],
+        'ติดตามใบ 50 ทวิ (Pro ที่เชื่อม LINE): รวมอยู่ในสวิตช์ การแจ้งเตือนทั้งหมด; วันที่ 1 ของเดือนประมาณ 08:00 ส่งรายการงานที่รับเงินแล้วอย่างน้อย 7 วันและยังไม่มีใบ 50 ทวิแนบเข้า LINE เมื่อมีรายการค้างเท่านั้น'],
       keywords: ['แจ้งเตือน', 'notifications', 'กระดิ่ง', 'เตือนรับเงิน', 'เตือนครบกำหนด', 'อีเมลสรุป', 'สรุปรายเดือน'],
       verified_from: 'frontend/src/features/notifications; frontend/src/features/settings; backend/src/handlers/send-overdue-digest.ts; walked through as an ordinary user 2026-10-24',
     }),

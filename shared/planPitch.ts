@@ -1,70 +1,62 @@
-// What each plan gives, told as a sale (owner, 2026-12-05: "ยังไม่เห็นจุดต่าง ... ฟรีเรามีเลขากระรอกให้ด้วยนะ ... เขียนลงไปใน
-// โปรด้วยว่าได้อะไรขนาดไหน ต่างจากพลัสยังไง", and "นำเข้า Excel 20 ไฟล์ต่อเดือน ไม่เข้าใจ"). One list for the LINE plan cards
-// and the app's plan cards, so both say the same. Each line is a Thai template ({0}) with its figures from shared/plans.ts;
-// the app runs it through tr(), LINE fills it in. The first line is the plan's headline; paid plans start from the plan
-// below ("ทุกอย่างใน … และ"). Every promise is a feature the plan really has (shared/plans.ts PLAN_LIMITS).
-import { PLAN_LIMITS, spaceLabel, type PlanTier } from './plans.js';
+// What each of the two things sold gives, told as a sale (owner, 2027-01-02: shared/salesSystem.ts; the sale wording since
+// 2026-12-05: "เขียนลงไปในโปรด้วยว่าได้อะไรขนาดไหน"). One list for the LINE plan cards and the app's plan cards, so both say the
+// same. Each line is a Thai template ({0}) with its figures from shared/plans.ts; the app runs it through tr(), LINE fills it in.
+// Every promise is a feature the plan really has (shared/plans.ts PLAN_LIMITS). What ซื้อขาด does not have is said on it in
+// words, before paying (owner: "บอกบนเว็บให้ชัดก่อนจ่ายด้วย").
+import { PLAN_LIMITS, spaceLabel } from './plans.js';
 
+/** What is sold: ซื้อขาด ('web') and Pro. */
+export type SoldPlan = 'web' | 'pro';
+export const SOLD_PLANS: readonly SoldPlan[] = ['web', 'pro'];
 export type PitchLine = { text: string; args: (string | number)[] };
-export type PlanPitch = { lead: string; from?: string; lines: PitchLine[] };
+export type PlanPitch = { lead: string; from?: string; lines: PitchLine[]; without?: PitchLine[] };
 
 const line = (text: string, ...args: (string | number)[]): PitchLine => ({ text, args });
-const free = PLAN_LIMITS.free, plus = PLAN_LIMITS.plus, pro = PLAN_LIMITS.pro;
+/** An account with ซื้อขาด and no plan uses Plus's limits on the website (backend/src/services/licence.ts limitTierForUser). */
+const web = PLAN_LIMITS.plus, pro = PLAN_LIMITS.pro;
 
-export const PLAN_PITCH: Readonly<Record<PlanTier, PlanPitch>> = {
-  free: { lead: 'เริ่มจดเงินของตัวเอง', lines: [
-    line('มีเลขากระรอกใน LINE พิมพ์บอกก็จดให้'),
-    line('จดงาน รายรับ รายจ่าย ไม่จำกัด เชื่อม Google Sheets ได้'),
-    line('ส่งบิลหรือสลิปให้เลขาอ่าน {0} ใบ/เดือน', free.billReadsPerMonth!),
-    line('ออกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ {0} ฉบับ/เดือน', free.documentsPerMonth!),
-    line('ตั้งเตือนใน LINE ตามเวลาที่เลือก {0} ครั้ง/เดือน', free.timedRemindersPerMonth!),
-  ] },
-  plus: { lead: 'ทำงานกับลูกค้าได้คล่อง', from: 'ทุกอย่างใน Free และ', lines: [
+export const PLAN_PITCH: Readonly<Record<SoldPlan, PlanPitch>> = {
+  web: { lead: 'ใช้บนเว็บได้ตลอด', lines: [
+    line('บอร์ดจัดการงาน เทมเพลตตามสายงาน และปฏิทิน'),
+    line('จดงาน รายรับ รายจ่าย ไม่จำกัด'),
+    line('เชื่อม Google Sheets ของคุณ'),
     line('ออกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ไม่จำกัด ใส่โลโก้และสีแบรนด์'),
-    line('เลขาเตือนทุกเช้าใน LINE วันไหนต้องส่งงาน วันไหนเงินเข้า'),
-    line('มีข้อความตามเงินลูกค้า กดส่งต่อได้เลย'),
-    line('ส่งบิลหรือสลิปให้เลขาอ่าน {0} ใบ/เดือน และสรุปเงินทุกเดือน', plus.billReadsPerMonth!),
-    line('ตั้งเตือนใน LINE ตามเวลาที่เลือก {0} ครั้ง/เดือน', plus.timedRemindersPerMonth!),
+    line('แจ้งเตือนผ่านเว็บ เมื่อเพิ่ม Krarok ไว้หน้าจอโฮม'),
+    line('คลังเก็บเอกสาร {0}', spaceLabel(web.vaultBytes)),
+  ], without: [
+    line('ไม่รวมการใช้งานผ่าน LINE และการแจ้งเตือนทาง LINE'),
+    line('ไม่รวมการคุยกับเลขาและให้เลขาอ่านบิล'),
   ] },
-  pro: { lead: 'สำหรับธุรกิจเต็มตัว', from: 'ทุกอย่างใน Plus และ', lines: [
+  pro: { lead: 'มีเลขาดูแลงานให้ใน LINE', from: 'ทุกอย่างในแบบซื้อขาด และ', lines: [
+    line('ใช้ผ่าน LINE พิมพ์บอกเลขาก็จดงานให้'),
+    line('เลขาเตือนใน LINE ตามวันและเวลาที่เลือก ไม่จำกัด'),
     line('ส่งบิลหรือสลิปให้เลขาอ่านไม่จำกัด'),
-    line('ผู้ช่วยภาษี คำนวณภาษีให้ เตือนช่วงยื่น และพาไปยื่น'),
     line('รายงานกำไร เลือกดูเป็นช่วงเวลาหรือทั้งปี'),
-    line('ย้ายบัญชีเก่าจากไฟล์ Excel เข้าแอป {0} ไฟล์/เดือน', pro.excelImportsPerMonth),
+    line('ผู้ช่วยภาษี คำนวณภาษีให้ และพาไปยื่น'),
     line('คลังเก็บเอกสาร {0}', spaceLabel(pro.vaultBytes)),
-    line('ตั้งเตือนใน LINE ตามเวลาที่เลือกไม่จำกัด'),
+    line('เลิก Pro แล้วยังใช้บนเว็บต่อได้ ไม่ต้องซื้อขาดเพิ่ม'),
   ] },
 };
 
 /** A line with its figures filled in (LINE; the app fills them through tr()). */
 export const pitchText = ({ text, args }: PitchLine) => text.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)] ?? ''));
 
-// The same rows on every plan card, so the cards compare (owner, 2026-12-05: "เอามาเปรียบเทียบว่าพลัสจะได้แค่เท่านี้ แต่โปร
-// จะได้เท่านี้ และฟรีไม่ได้เลย"). Then 2026-12-13: "การ์ดมันไม่ค่อยเป็นระเบียบ ... ยังไม่ได้เพิ่ม ... การตั้งเวลา ... เขียนให้มันกระชับ
-// ลงหน่อย ... ตั้งเตือนโควต้าฟรีได้เท่าไหร่ พลัสได้เท่าไหร่ โปรได้เท่าไหร่": short labels that fit one line, the amounts first
-// (counted a month, said once above them), then what a plan has or not. A value is what the plan gets ("10 ใบ", "ไม่จำกัด"),
-// true for included, false for not included (shown crossed out).
+// The same rows on both cards, so they compare. A value is what it gets ("ไม่จำกัด"), true for included, false for not
+// included (shown crossed out). What only Pro has comes first: it is what decides between the two.
 export type CompareValue = string | boolean;
-export type CompareRow = { label: string; values: Record<PlanTier, CompareValue>; group: 'amount' | 'feature' };
-const each = (value: number | null, unit: string): CompareValue => (value === null ? 'ไม่จำกัด' : `${value} ${unit}`);
-const amount = (label: string, pick: (tier: typeof free) => number | null, unit: string): CompareRow =>
-  ({ label, group: 'amount', values: { free: each(pick(free), unit), plus: each(pick(plus), unit), pro: each(pick(pro), unit) } });
-const feature = (label: string, pick: (tier: typeof free) => boolean): CompareRow =>
-  ({ label, group: 'feature', values: { free: pick(free), plus: pick(plus), pro: pick(pro) } });
+export type CompareRow = { label: string; values: Record<SoldPlan, CompareValue> };
+const row = (label: string, forWeb: CompareValue, forPro: CompareValue): CompareRow => ({ label, values: { web: forWeb, pro: forPro } });
 export const PLAN_COMPARE: readonly CompareRow[] = [
-  amount('ตั้งเตือนใน LINE', tier => tier.timedRemindersPerMonth, 'ครั้ง'),
-  amount('อ่านบิลและสลิป', tier => tier.billReadsPerMonth, 'ใบ'),
-  amount('ออกเอกสารให้ลูกค้า', tier => tier.documentsPerMonth, 'ฉบับ'),
-  // "นำเข้า Excel ... ไม่เข้าใจ" (owner, 2026-12-05): say what it is for.
-  amount('ย้ายบัญชีเก่าจาก Excel', tier => tier.excelImportsPerMonth, 'ไฟล์'),
-  // Below the line: not counted a month. Putting things on the calendar is unlimited on every plan; only the LINE reminders
-  // above count (owner, 2026-12-12). The vault is space kept, not a month's.
-  { label: 'ลงปฏิทินและนัดหมาย', group: 'feature', values: { free: 'ไม่จำกัด', plus: 'ไม่จำกัด', pro: 'ไม่จำกัด' } },
-  { label: 'คลังเก็บเอกสาร', group: 'feature', values: { free: spaceLabel(free.vaultBytes), plus: spaceLabel(plus.vaultBytes), pro: spaceLabel(pro.vaultBytes) } },
-  feature('เลขาจดให้ใน LINE', () => true),
-  feature('โลโก้แบรนด์บนเอกสาร', tier => tier.brandDocuments),
-  feature('สรุปงานและเงินทุกเช้า', tier => tier.dailyReminders),
-  feature('ข้อความตามเงินลูกค้า', tier => tier.dailyReminders),
-  feature('ผู้ช่วยภาษี', tier => tier.taxPage),
-  feature('รายงานกำไรตามช่วงเวลา', tier => tier.proPages),
+  row('บอร์ดจัดการงานและปฏิทิน', true, true),
+  row('จดงาน รายรับ รายจ่าย', 'ไม่จำกัด', 'ไม่จำกัด'),
+  row('เชื่อม Google Sheets', web.sheets, pro.sheets),
+  row('ออกเอกสารให้ลูกค้า', 'ไม่จำกัด', 'ไม่จำกัด'),
+  row('แจ้งเตือนผ่านเว็บ', true, true),
+  row('คลังเก็บเอกสาร', spaceLabel(web.vaultBytes), spaceLabel(pro.vaultBytes)),
+  row('ใช้ผ่าน LINE', false, true),
+  row('คุยกับเลขากระรอก', false, true),
+  row('ให้เลขาอ่านบิลและสลิป', false, 'ไม่จำกัด'),
+  row('แจ้งเตือนทาง LINE', false, 'ไม่จำกัด'),
+  row('รายงานกำไรตามช่วงเวลา', web.proPages, pro.proPages),
+  row('ผู้ช่วยภาษี', web.taxPage, pro.taxPage),
 ];

@@ -2,6 +2,7 @@ import type { LineMessage, LineQuickReply } from './line.js';
 import { LINE_BRICK, LINE_CARD_COLORS as C, lineAppLink, lineCard, lineValueRow, type LineCardTheme } from './lineCards.js';
 import { helloHero } from './lineHello.js';
 import { LINE_TITLE_IMAGES, type LineTitleKey } from './lineTitleImages.js';
+import { WEEK_TRIAL_DAYS } from '../../../shared/trial.js';
 import { LINE_JOB_EXAMPLES } from './lineEntryRouting.js';
 import { encodeTry, greetingHeader, greetingTile, SHEETS_TILE, type TryDraft, type UseType } from './lineTry.js';
 
@@ -256,6 +257,7 @@ export const BEGIN_WORDS_MAX = 290;
  * existed, and wrote before seeing the terms; one button agrees and sends their words on. `linked`: someone with an account
  * who added LINE again.
  */
+export const LINE_IS_PRO_TEXT = 'LINE เป็นฟังก์ชันของแพ็กเกจ Pro แบบซื้อขาดใช้บนเว็บเท่านั้น ไม่รวม LINE';
 export function buildLineNotice(options: { liffId?: string; agree?: { words: string | null; file?: boolean } | null; linked?: boolean }): LineMessage {
   const picture = helloHero('welcome');
   const site = (path: string, label: string) => lineAppLink(path, label);
@@ -285,6 +287,8 @@ export function buildLineNotice(options: { liffId?: string; agree?: { words: str
       ...(picture ? [] : [{ type: 'text', text: 'ยินดีต้อนรับครับ', size: 'lg', weight: 'bold', color: C.text, wrap: true }]),
       { type: 'text', text: lead, size: 'md', weight: 'bold', color: C.text, wrap: true },
       { type: 'box', layout: 'vertical', spacing: 'xs', margin: 'sm', contents: [
+        // Said at once (owner, 2027-01-02: "พอคนแอด LINE กระรอก ให้บอกเลยว่า LINE เป็นฟังก์ชันแยก อยู่ใน Pro ซื้อขาดไม่รวม").
+        line(linked ? LINE_IS_PRO_TEXT : `${LINE_IS_PRO_TEXT} สมาชิกใหม่ใช้ Pro ได้ฟรี ${WEEK_TRIAL_DAYS} วัน`),
         line('ข้อมูลของคุณใช้เพื่อตอบคุณเท่านั้น ไม่ถูกนำไปฝึก AI'),
         line('รายการที่บันทึก แก้ไขหรือลบได้ทุกเมื่อ'),
         line(linked ? 'การใช้งานเป็นไปตามเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว' : `${agree ? 'เมื่อแตะ ใช้งานเลย' : 'เมื่อเริ่มใช้งานหรือเริ่มคุย'} เลขาเปิดบัญชีให้ด้วย LINE นี้ และถือว่ายอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัว`),

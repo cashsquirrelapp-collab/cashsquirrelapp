@@ -78,6 +78,17 @@ export function itemPushes(money: DueMoney[], work: DueThing[], day: string): Pu
   return messages.reverse();
 }
 
+/** A reminder at its own time (backend handlers/send-job-reminders.ts), and a tap opens what it is about. A device that hides
+ *  details (its lock screen is read by others) is told only that there is one. */
+export function timedReminderPush(device: Pick<PushDevice, 'detail'>, item: { id: string; words: string; appointment: boolean }, at: string): PushMessage {
+  return {
+    title: item.appointment ? 'ถึงเวลานัดหมาย' : 'ถึงเวลาที่ตั้งเตือนไว้',
+    body: device.detail === false ? 'แตะเพื่อดูในแอป' : clip(item.words, 140),
+    url: item.appointment ? '/calendar' : `/jobs?job=${encodeURIComponent(item.id)}`,
+    tag: `remind-${at}-${item.id}`,
+  };
+}
+
 /** What one device is told this morning. */
 export function messagesFor(device: PushDevice, money: DueMoney[], work: DueThing[], day: string): PushMessage[] {
   if (device.detail !== false) return itemPushes(money, work, day);

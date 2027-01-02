@@ -85,7 +85,7 @@ async function owner(lineUserId: string): Promise<{ user: UserRow; auth: NonNull
   // Each plan keeps its own number of files (shared/plans.ts: Free 5, Plus 50, Pro without limit).
   const tier = account.error || !account.data.user ? 'free' : await linePlanTier(user.user_id);
   if (account.error || !account.data.user) {
-    return { type: 'text', text: 'การแนบไฟล์ผ่าน LINE ใช้ได้ในช่วงทดลองหรือแพ็กเกจ Plus และ Pro ครับ' };
+    return { type: 'text', text: 'ตอนนี้ยังรับไฟล์ไม่ได้ครับ ลองส่งใหม่อีกครั้ง' };
   }
   return { user, auth: account.data.user, maxFiles: PLAN_LIMITS[tier].vaultBytes, tier };
 }

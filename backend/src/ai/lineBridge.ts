@@ -104,7 +104,7 @@ export function tokenBalanceText(status: UsageStatus): string {
   const shared = 'ใช้ร่วมกันทั้งเลขาในแอปและใน LINE';
   if (status.tokenLimit === null) return `ยังอ่านการใช้งานเลขาของบัญชีนี้ไม่ได้ กรุณาลองใหม่ภายหลัง\n${shared}`;
   const share = status.tokenLimit > 0 ? Math.max(0, Math.min(100, Math.round((status.tokensLeft ?? 0) / status.tokenLimit * 100))) : 0;
-  const next = status.plan === 'trial' ? 'อัปเกรดเป็น Plus หรือ Pro เพื่อใช้เลขาได้มากขึ้นทุกเดือน'
+  const next = status.plan === 'trial' ? 'สมัคร Pro เพื่อใช้เลขาได้มากขึ้นทุกเดือน'
     : status.plan === 'lapsed' ? 'Pro หมดอายุแล้ว ยังใช้เลขาได้จนครบสิทธิ์ที่เหลือ ต่ออายุเพื่อใช้ต่อทุกเดือน'
     : status.resetsAt ? `เริ่มรอบใหม่วันที่ ${thaiDay(new Date(status.resetsAt))}` : '';
   return [`การใช้งานเลขารอบนี้ เหลือ ${share}%`, next, shared].filter(Boolean).join('\n');

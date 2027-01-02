@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { HttpError } from '../http/guard.js';
 import { isProUser } from '../services/lineAssistant.js';
 import { rateLimit } from '../security/rateLimit.js';
+import { assistantOpenFor } from '../services/licence.js';
 import type { VercelRequest, VercelResponse } from '../http/types.js';
 import {
   findUserByLineId,
@@ -33,6 +34,8 @@ import { buildDocumentCreatedCard, buildDocumentLinkMessages, buildLineDocumentR
 import { decodeDocumentImage, documentImageMessage, ownDocumentSummary, storeDocumentImage } from '../services/lineDocumentImage.js';
 
 export interface LiffSubmitDependencies {
+  /** Whether LINE answers this account (services/licence.ts). */
+  lineOpen?: (userId: string) => Promise<boolean>;
   /** The start-steps card once, after the account's first record (services/lineStartSteps.ts). */
   startStepsAfterFirst?: (lineUserId: string) => Promise<LineMessage | null>;
   verifyLiffIdToken: typeof verifyLiffIdToken;
@@ -97,6 +100,7 @@ const defaultDependencies: LiffSubmitDependencies = {
   clearExpenseDraft,
 };
 
+const LINE_PRO_TEXT = 'การใช้งานผ่าน LINE อยู่ในแพ็กเกจ Pro ข้อมูลเดิมเปิดดูได้ที่ krarok.com';
 const editedNumber = (schema: z.ZodType<number>) => z.preprocess(value => {
   if (typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim())) return Number(value.trim());
   return value;
@@ -170,9 +174,11 @@ const documentForm = z.object({
 }).strict();
 
 /** The LINE forms are open to an account when the LINE chat is: everyone while the free allowance is on, else Pro. */
-async function formsOpen(_userId: string, _dependencies: LiffSubmitDependencies): Promise<boolean> {
-  // Every account records through the LINE forms (owner, 2026-12-03); no AI is used by a form.
-  return true;
+/** The LINE forms follow the LINE chat: every account until 11 Jan 2570, Pro's from then on (owner, 2027-01-02, services/licence.ts).
+ *  A plan that cannot be read never stops a save. */
+async function formsOpen(userId: string, dependencies: LiffSubmitDependencies): Promise<boolean> {
+  try { return await (dependencies.lineOpen ?? assistantOpenFor)(userId); }
+  catch { console.error('liff-submit: the plan could not be read'); return true; }
 }
 
 async function handleDocumentDraft(body: Record<string, unknown>, user: UserRow, lineUserId: string, res: VercelResponse, dependencies: LiffSubmitDependencies): Promise<void> {
@@ -377,11 +383,10 @@ export async function handleLiffSubmit(
         res.status(400).json({ error: 'คำสั่งไม่ถูกต้อง' }); return;
       }
       await dependencies.rateLimit('liff-submit', user.user_id, 30, 60);
-      // The LINE forms follow the LINE chat (owner, 2026-11-13: the draft form said ฟีเจอร์นี้ต้องใช้แพ็กเกจ Pro on a free
-      // account the chat had just made the card for, "ปลดให้หมด"): open to every account while the free allowance is on
-      // (lineFirst.ts), Pro only while it is off, as production is today. Free limits (documents, files) still apply.
+      // The LINE forms follow the LINE chat (formsOpen; owner, 2026-11-13: the draft form said ฟีเจอร์นี้ต้องใช้แพ็กเกจ Pro on a free
+      // account the chat had just made the card for). Limits on documents and files still apply.
       if (!await formsOpen(user.user_id, dependencies)) {
-        res.status(403).json({ error: 'ฟีเจอร์นี้ต้องใช้แพ็กเกจ Pro' }); return;
+        res.status(403).json({ error: LINE_PRO_TEXT }); return;
       }
       if (body.action === 'document-image') { await handleDocumentImage(body, user, lineUserId, res, dependencies); return; }
       if (body.draftKind === 'document') { await handleDocumentDraft(body, user, lineUserId, res, dependencies); return; }
@@ -392,7 +397,7 @@ export async function handleLiffSubmit(
     if(!requestId.success){res.status(400).json({error:'รหัสคำขอไม่ถูกต้อง กรุณาเปิดฟอร์มใหม่'});return;}
     user.operationId=requestId.data;
     await dependencies.rateLimit('liff-submit', user.user_id, 30, 60);
-    if (!await formsOpen(user.user_id, dependencies)) { res.status(403).json({ error: 'ฟีเจอร์นี้ต้องใช้แพ็กเกจ Pro' }); return; }
+    if (!await formsOpen(user.user_id, dependencies)) { res.status(403).json({ error: LINE_PRO_TEXT }); return; }
     if (!['job','expense'].includes(body.kind)) { res.status(400).json({ error: 'ประเภทข้อมูลไม่ถูกต้อง' }); return; }
     if (body.kind === 'expense') {
       const draft: ExpenseDraft = {

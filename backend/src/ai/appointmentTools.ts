@@ -189,7 +189,7 @@ export async function executeAppointmentTool(name: string, args: Record<string, 
     const times = next.repeat ? remindersInMonth([next], month).length : 1;
     if (context.channel !== 'line' && !user.notif_settings?.lineUserId) dropReminder('บัญชียังไม่ได้เชื่อม LINE');
     else if (limit !== null && next.repeat) changes.push({ label: 'เหลือโควต้าเตือน', value: `เดือนนี้เตือนได้อีก ${Math.max(0, limit - used)} จาก ${limit} ครั้ง (นัดนี้ ${times} ครั้ง)` });
-    else if (limit !== null && used >= limit) dropReminder(`${tier === 'free' ? 'บัญชีฟรี' : 'แพ็กเกจ Plus'}เตือนได้เดือนละ ${limit} ครั้ง เดือนนี้ครบแล้ว`);
+    else if (limit !== null && used >= limit) dropReminder(`บัญชีนี้เตือนได้เดือนละ ${limit} ครั้ง เดือนนี้ครบแล้ว`);
     else if (limit !== null) changes.push({ label: 'เหลือโควต้าเตือน', value: `${remindersLeft(limit, used, true)} จาก ${limit} ครั้ง` });
   }
   if (timeSetForYou) {

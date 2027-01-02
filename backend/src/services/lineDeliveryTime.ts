@@ -40,13 +40,13 @@ export function deliveryTimeReply(input: { request: DeliveryTimeRequest; time: s
     const lines = input.on
       ? ['ตอนนี้เลขาเตือนงานที่ต้องส่งทุกวันครับ', `เตือนส่งงาน: ${timeLabel(time)}`, `อยากเปลี่ยนเวลา เลือกด้านล่าง หรือ${example}`]
       : ['ตอนนี้ปิดการเตือนส่งงานอยู่ครับ', `อยากให้เตือน เลือกเวลาด้านล่าง หรือ${example}`];
-    if (!input.allowed) lines.push('การเตือนทาง LINE ใช้ได้ในแพ็กเกจ Plus และ Pro ครับ');
+    if (!input.allowed) lines.push('การเตือนทาง LINE ทุกเช้าอยู่ในแพ็กเกจ Pro ครับ');
     return { type: 'text', text: lines.join('\n'), quickReply: { items: OFFERED_TIMES.map(tap) } };
   }
   const lines = [input.wasOn ? 'ตั้งเวลาเตือนส่งงานแล้วครับ' : 'เปิดการเตือนส่งงานและตั้งเวลาแล้วครับ',
     time === MORNING_TIME && moneyAtMorning ? `เตือนส่งงาน: ทุกวัน ${timeLabel(time)} พร้อมการเตือนรับเงิน` : `เตือนส่งงาน: ทุกวัน ${timeLabel(time)}`];
   if (time !== MORNING_TIME && moneyAtMorning) lines.push(`เตือนรับเงิน: ทุกวัน ${timeLabel(MORNING_TIME)} เหมือนเดิม`);
-  if (!input.allowed) lines.push('การเตือนทาง LINE ใช้ได้ในแพ็กเกจ Plus และ Pro ครับ');
+  if (!input.allowed) lines.push('การเตือนทาง LINE ทุกเช้าอยู่ในแพ็กเกจ Pro ครับ');
   return { type: 'text', text: lines.join('\n') };
 }
 

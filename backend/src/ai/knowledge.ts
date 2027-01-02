@@ -147,7 +147,7 @@ export function knowledgeSnippets(hit: KnowledgeHit): string {
   }
   if (!lines.length) lines.push('- (no entry matched; if the user asks about a feature, call feature_lookup, and never guess)');
   if (!hit.catalog && hit.features.some(feature => feature.id === 'plans')) {
-    lines.push(`- Plans: ${KNOWLEDGE_BASE.plans.free} | Trial: ${KNOWLEDGE_BASE.plans.trial} | Pro: ${KNOWLEDGE_BASE.plans.pro}`);
+    lines.push(`- Plans: ${KNOWLEDGE_BASE.plans.web} | Pro: ${KNOWLEDGE_BASE.plans.pro} | New accounts: ${KNOWLEDGE_BASE.plans.trial} | No plan: ${KNOWLEDGE_BASE.plans.free} | ${KNOWLEDGE_BASE.plans.plus}`);
   }
   return lines.join('\n');
 }

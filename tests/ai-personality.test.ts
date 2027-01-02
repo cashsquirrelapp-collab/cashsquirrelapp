@@ -120,7 +120,7 @@ test('the prompt: the word for a person follows how they write; nobody is พี
 });
 
 test('the prompt: a money guru that answers other topics briefly and ends on money, personality and adapting, money work exact', () => {
-  assert.equal(PROMPT_VERSION, 'secretary-v87');
+  assert.equal(PROMPT_VERSION, 'secretary-v88');
   for (const route of ['chat', 'action'] as const) {
     const prompt = buildSystemPrompt({ route, plan: 'pro', nowLocal: 'x', knowledge: '-', accountContext: '-', offer: offerLine('unrelated') });
     assert.doesNotMatch(prompt, /You are not a general chatbot/, 'the line that made เลขา refuse food talk is gone');

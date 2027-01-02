@@ -12,12 +12,14 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 process.env.APP_URL ||= 'https://krarok.com';
+const { LOCK_FROM } = await import('../shared/salesSystem.ts');
 const { PLAN_CARD_HIGHLIGHT, PLAN_CARD_INK, PLAN_CARD_LOOKS, planCardFacts, planCardWords } = await import('../backend/src/services/lineUpgrade.ts');
 
 const FOLDER = '/line/plan-cards';
 // Bump when the look changes without the words changing, so LINE fetches the new pictures.
 // 5: design B, the member card (owner, 2026-12-16).
-const LOOK = 5;
+// 6: ซื้อขาด and Pro (owner, 2027-01-02), ซื้อขาด once at each of its prices.
+const LOOK = 6;
 const WIDTH = 300; // a mega bubble's width in LINE
 const SCALE = 3;
 const out = resolve('frontend/public', FOLDER.slice(1));
@@ -29,9 +31,9 @@ const rowsOf = (words: string) => (JSON.parse(words) as { rows: [string, string]
 // Design B (owner, 2026-12-16, "เอา B"): white; the plan as a flat member card in its own colour with two thin rings and
 // เลขากระรอก in the plan's outfit; four rows; the price, what it comes to a day, and the button. No gradients, icons or pills.
 function page(facts: ReturnType<typeof planCardFacts>[number], outfit: string, height = 0) {
-  const look = PLAN_CARD_LOOKS[facts.tier];
+  const look = PLAN_CARD_LOOKS[facts.plan];
   const ink = PLAN_CARD_INK;
-  const special = PLAN_CARD_HIGHLIGHT[facts.tier];
+  const special = PLAN_CARD_HIGHLIGHT[facts.plan];
   const rows = rowsOf(planCardWords(facts)).map(([label, value]) => `<div class="row"><span>${esc(label)}</span><b>${esc(value)}</b></div>`).join('');
   return `<!doctype html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=block" rel="stylesheet">
@@ -47,7 +49,7 @@ html,body{background:transparent}
 .member .top{position:relative;display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:400}
 .member .top span{color:${look.soft}}
 .member .top b{font-weight:500;padding:1px 9px 2px;border-radius:999px;border:1px solid ${look.ring};color:${look.label}}
-.member .name{position:relative;font-size:42px;font-weight:500;line-height:1.1;margin-top:4px;letter-spacing:-.6px}
+.member .name{position:relative;font-size:42px;font-weight:500;line-height:1.1;margin-top:9px;letter-spacing:-.6px}
 .member .what{position:absolute;left:16px;bottom:14px;width:58%;font-size:12px;line-height:1.4;font-weight:400;color:${look.soft}}
 .rows{padding:12px 4px 0}
 .row{display:flex;justify-content:space-between;align-items:baseline;padding:6.5px 0;font-size:13.5px}
@@ -73,17 +75,18 @@ html,body{background:transparent}
   <div class="buy"><div><div class="price">${facts.was ? `<span class="was">${esc(facts.was)}</span>` : ''}<span class="now">${esc(facts.price)}</span>${facts.per ? `<span class="per">${esc(facts.per)}</span>` : ''}</div></div>
     <span class="button">${esc(facts.button.label)}</span></div>
   <div class="day">${esc(facts.chip)}</div>
-  <div class="small">${facts.year ? `${esc(facts.year)}<br>` : ''}${esc(facts.note)}</div>
+  <div class="small">${esc(facts.note)}</div>
 </div>
 </div></body></html>`;
 }
 
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH } : {}) });
-const made: Record<string, { file: string; width: number; height: number; words: string }> = {};
+const made: { plan: string; file: string; width: number; height: number; words: string }[] = [];
 try {
   const tab = await browser.newPage({ viewport: { width: WIDTH, height: 1200 }, deviceScaleFactor: SCALE });
-  const all = planCardFacts(new Date());
-  const outfitOf = async (facts: (typeof all)[number]) => `data:image/png;base64,${(await readFile(resolve('frontend/public', PLAN_CARD_LOOKS[facts.tier].outfit.slice(1)))).toString('base64')}`;
+  // Today's cards, and those of the day the sale ends: the right picture goes out at midnight without a release.
+  const all = [...new Map([new Date(), new Date(Math.max(Date.now(), LOCK_FROM))].flatMap(at => planCardFacts(at)).map(facts => [planCardWords(facts), facts])).values()];
+  const outfitOf = async (facts: (typeof all)[number]) => `data:image/png;base64,${(await readFile(resolve('frontend/public', PLAN_CARD_LOOKS[facts.plan].outfit.slice(1)))).toString('base64')}`;
   // Every card as tall as the tallest, so they line up side by side in LINE.
   let tallest = 0;
   for (const facts of all) {
@@ -97,24 +100,24 @@ try {
     await tab.evaluate(() => document.fonts.ready);
     if (!await tab.evaluate(() => document.fonts.check("500 20px 'Prompt'", 'ก'))) throw new Error('Prompt did not load');
     const words = planCardWords(facts);
-    const file = `${facts.tier}-${createHash('sha256').update(`${LOOK}:${words}`).digest('hex').slice(0, 10)}.png`;
+    const file = `${facts.plan}-${createHash('sha256').update(`${LOOK}:${words}`).digest('hex').slice(0, 10)}.png`;
     const card = (await tab.$('#card'))!;
     await card.screenshot({ path: resolve(out, file) });
     const box = (await card.boundingBox())!;
-    made[facts.tier] = { file, width: Math.round(box.width * SCALE), height: Math.round(box.height * SCALE), words };
+    made.push({ plan: facts.plan, file, width: Math.round(box.width * SCALE), height: Math.round(box.height * SCALE), words });
   }
 } finally {
   await browser.close();
 }
 // Only the pictures in use stay.
-const keep = new Set(Object.values(made).map(picture => picture.file));
+const keep = new Set(made.map(picture => picture.file));
 for (const name of await readdir(out)) if (!keep.has(name)) await rm(resolve(out, name));
 
-const lines = Object.entries(made).map(([tier, p]) => `  ${tier}: { file: '${p.file}', width: ${p.width}, height: ${p.height}, words: ${JSON.stringify(p.words)} },`);
+const lines = made.map(p => `  { plan: '${p.plan}', file: '${p.file}', width: ${p.width}, height: ${p.height}, words: ${JSON.stringify(p.words)} },`);
 await writeFile(resolve('backend/src/services/linePlanCardImages.ts'), `// Made by scripts/render-line-plan-cards.mts: each plan card as a picture in the CI typeface, and the words it shows.
 export const LINE_PLAN_CARD_FOLDER = '${FOLDER}';
-export const LINE_PLAN_CARD_IMAGES: Record<'pro' | 'plus' | 'free', { file: string; width: number; height: number; words: string }> = {
+export const LINE_PLAN_CARD_IMAGES: readonly { plan: 'pro' | 'web'; file: string; width: number; height: number; words: string }[] = [
 ${lines.join('\n')}
-};
+];
 `);
-console.log(Object.fromEntries(Object.entries(made).map(([tier, p]) => [tier, `${p.file} ${p.width}×${p.height}`])));
+console.log(made.map(p => `${p.plan} ${p.file} ${p.width}×${p.height}`).join('\n'));

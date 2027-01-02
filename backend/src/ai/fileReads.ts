@@ -49,14 +49,13 @@ export function fileReadsRefusal(tier: PlanTier, used: FileReads, add: { bills: 
   if (add.bills > 0 && used.bills + add.bills > billReadCeiling(tier)) {
     if (tier === 'pro') return 'เดือนนี้ส่งบิลและสลิปให้เลขาอ่านเยอะเป็นพิเศษ ระบบพักการอ่านไฟล์ไว้ก่อนเพื่อความปลอดภัยของบัญชี จดเป็นข้อความได้ตามปกติ หรือติดต่อทีมงานที่เมนู แจ้งปัญหา';
     const left = Math.max(0, billReadCeiling(tier) - used.bills);
-    const next = tier === 'free' ? `อัปเกรดเป็น Plus เพื่อส่งได้ ${PLAN_LIMITS.plus.billReadsPerMonth} ใบต่อเดือน หรือ Pro ส่งได้ไม่จำกัด` : 'อัปเกรดเป็น Pro เพื่อส่งได้ไม่จำกัด';
+    const next = 'สมัคร Pro เพื่อส่งได้ไม่จำกัด';
     return left > 0
       ? `เดือนนี้ส่งบิลหรือสลิปให้เลขาอ่านได้อีก ${left} ใบ แต่ส่งมา ${add.bills} ${withPdf ? 'ใบ (PDF นับหน้าละ 1 ใบ)' : 'ไฟล์'} ลองส่งทีละน้อยลง หรือ${next}`
       : `เดือนนี้ส่งบิลหรือสลิปให้เลขาอ่านครบ ${billReadCeiling(tier)} ใบแล้ว ${next} ส่วนการจดด้วยข้อความ เช่น “ค่ากาแฟ 60” ยังใช้ได้ตามปกติ`;
   }
   if (add.excel > 0 && used.excel + add.excel > limits.excelImportsPerMonth) {
-    const next = tier === 'free' ? `อัปเกรดเป็น Plus เพื่อนำเข้าได้ ${PLAN_LIMITS.plus.excelImportsPerMonth} ไฟล์ต่อเดือน หรือ Pro ${PLAN_LIMITS.pro.excelImportsPerMonth} ไฟล์`
-      : tier === 'plus' ? `อัปเกรดเป็น Pro เพื่อนำเข้าได้ ${PLAN_LIMITS.pro.excelImportsPerMonth} ไฟล์ต่อเดือน` : 'เดือนหน้าจะนำเข้าได้อีกครั้ง';
+    const next = tier !== 'pro' ? `สมัคร Pro เพื่อนำเข้าได้ ${PLAN_LIMITS.pro.excelImportsPerMonth} ไฟล์ต่อเดือน` : 'เดือนหน้าจะนำเข้าได้อีกครั้ง';
     return `เดือนนี้นำเข้าไฟล์ Excel ครบ ${limits.excelImportsPerMonth} ไฟล์แล้ว ${next}`;
   }
   return null;
@@ -80,7 +79,6 @@ export function countTurnFiles(files: ChatFile[]): { bills: number; excel: numbe
 export function pdfPagesRefusal(tier: PlanTier, longest: { name: string; pages: number } | null): string | null {
   const limit = PLAN_LIMITS[tier].pdfPagesPerFile;
   if (!longest || longest.pages <= limit) return null;
-  const next = tier === 'free' ? `อัปเกรดเป็น Plus อ่านได้ไฟล์ละ ${PLAN_LIMITS.plus.pdfPagesPerFile} หน้า หรือ Pro ${PLAN_LIMITS.pro.pdfPagesPerFile} หน้า`
-    : tier === 'plus' ? `อัปเกรดเป็น Pro อ่านได้ไฟล์ละ ${PLAN_LIMITS.pro.pdfPagesPerFile} หน้า` : 'แบ่งไฟล์เป็นหลายส่วนแล้วส่งทีละส่วน';
+  const next = tier !== 'pro' ? `สมัคร Pro อ่านได้ไฟล์ละ ${PLAN_LIMITS.pro.pdfPagesPerFile} หน้า` : 'แบ่งไฟล์เป็นหลายส่วนแล้วส่งทีละส่วน';
   return `ไฟล์ PDF “${longest.name}” มี ${longest.pages} หน้า เลขาอ่านบิลหรือเอกสาร PDF ได้ไฟล์ละไม่เกิน ${limit} หน้า (นับหน้าละ 1 ใบ) ส่งเฉพาะหน้าที่ต้องการ หรือ${next}`;
 }

@@ -163,7 +163,7 @@ function buildRenewalMessage(user: UserRow): LineMessage {
   const url = new URL('/plans', appOrigin());
   return {
     type: 'text',
-    text: `แพ็กเกจของบัญชีนี้หมดอายุแล้วครับ การใช้งานเลขาผ่าน LINE เป็นสิทธิ์ของสมาชิก Plus และ Pro\n\nต่ออายุได้ที่ลิงก์นี้ เมื่อชำระเงินแล้วกลับมาใช้งานต่อได้ทันที: ${url.toString()}`,
+    text: `แพ็กเกจของบัญชีนี้หมดอายุแล้วครับ การใช้งานเลขาผ่าน LINE อยู่ในแพ็กเกจ Pro\n\nต่ออายุได้ที่ลิงก์นี้ เมื่อชำระเงินแล้วกลับมาใช้งานต่อได้ทันที: ${url.toString()}`,
   };
 }
 

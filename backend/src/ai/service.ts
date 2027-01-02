@@ -312,7 +312,7 @@ const MONEY_SAVED_HERE = 2;
 // Analysis and web questions on Free get a short answer from the light model and one line about the plans since 2026-12-05
 // (shared/aiBrain.ts); long reads and statements still stay with Plus and Pro.
 export const FREE_HEAVY_ROUTES = new Set(['long_context', 'statements']);
-const FREE_HEAVY_TEXT = 'การวิเคราะห์หรือสรุปเชิงลึกแบบนี้ใช้ได้ในแพ็กเกจ Plus และ Pro ครับ ส่วนการบันทึกงาน รายจ่าย บิล สลิป และถามยอดง่าย ๆ ใช้ได้ตามปกติ';
+const FREE_HEAVY_TEXT = 'การวิเคราะห์หรือสรุปเชิงลึกแบบนี้ใช้ได้ในแพ็กเกจ Pro ครับ ส่วนการบันทึกงาน รายจ่าย บิล สลิป และถามยอดง่าย ๆ ใช้ได้ตามปกติ';
 const DAILY_TEXT = 'วันนี้เลขาตอบคำถามทั่วไปครบแล้ว พรุ่งนี้ใช้ได้ตามปกติ ส่งบิล สลิป หรือพิมพ์บันทึกสั้น ๆ เช่น ค่ากาแฟ 60 ยังใช้ได้เลย';
 export const bangkokDayStart = (now: Date) => { const local = new Date(now.getTime() + BANGKOK); return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - BANGKOK); };
 /** The plan's brain (shared/aiBrain.ts): Free accounts and a Pro that ended think as Free; Plus as Plus; Pro, admins, the
@@ -330,7 +330,7 @@ const bangkokMonthStart = (now: Date) => { const local = new Date(now.getTime() 
 export function brainNote(limited: 'free' | 'deep_used', channel: 'app' | 'line'): string {
   const where = channel === 'line' ? ' ดูรายละเอียดแพ็กเกจได้ในแอป' : '';
   return limited === 'free'
-    ? `ℹ️ การวิเคราะห์แบบละเอียดและการเช็กข้อมูลล่าสุดจากเว็บ ใช้ได้ในแพ็กเกจ Plus และ Pro${where}`
+    ? `ℹ️ การวิเคราะห์แบบละเอียดและการเช็กข้อมูลล่าสุดจากเว็บ ใช้ได้ในแพ็กเกจ Pro${where}`
     : `ℹ️ เดือนนี้ใช้โหมดคิดละเอียดครบ ${AI_BRAIN.plus.deepPerMonth} ครั้งแล้ว ครั้งนี้เลขาตอบด้วยโหมดปกติ โหมดคิดละเอียดกลับมาวันที่ 1 หรือใช้ได้ทุกครั้งในแพ็กเกจ Pro${where}`;
 }
 function dailyTier(value: AssistantPlan | PlanInfo): keyof typeof DAILY_AI_TURNS | null {
@@ -342,9 +342,9 @@ function dailyTier(value: AssistantPlan | PlanInfo): keyof typeof DAILY_AI_TURNS
 }
 export function refuse(reason: 'tokens' | 'requests' | 'daily_cap', resetsAt: Date | null, trial = false, lapsed = false, signup = false): never {
   // A new account's free tokens (signupTokens.ts) are gone: said as what they were, with the way on.
-  if (reason === 'tokens' && signup) throw new HttpError(402, 'เลขาตอบคำถามทั่วไปครบสิทธิ์ของบัญชีใหม่แล้ว ส่งบิล สลิป หรือพิมพ์บันทึกสั้น ๆ ยังใช้ได้ตามปกติ หรืออัปเกรดเป็น Plus หรือ Pro', 'ai_trial_used');
+  if (reason === 'tokens' && signup) throw new HttpError(402, 'เลขาตอบคำถามทั่วไปครบสิทธิ์ของบัญชีใหม่แล้ว ส่งบิล สลิป หรือพิมพ์บันทึกสั้น ๆ ยังใช้ได้ตามปกติ หรือสมัคร Pro', 'ai_trial_used');
   // Free tokens used up: said without the word ทดลองใช้ (owner, 2026-10-30: customers never see a trial).
-  if (reason === 'requests' || (reason === 'tokens' && trial)) throw new HttpError(402, 'เดือนนี้เลขาตอบคำถามทั่วไปครบสิทธิ์ของบัญชีฟรีแล้ว ส่งบิล สลิป หรือพิมพ์บันทึกสั้น ๆ เช่น ค่ากาแฟ 60 ยังใช้ได้ตามปกติ หรืออัปเกรดเป็น Plus หรือ Pro', 'ai_trial_used');
+  if (reason === 'requests' || (reason === 'tokens' && trial)) throw new HttpError(402, 'เดือนนี้เลขาตอบคำถามทั่วไปครบสิทธิ์แล้ว ส่งบิล สลิป หรือพิมพ์บันทึกสั้น ๆ เช่น ค่ากาแฟ 60 ยังใช้ได้ตามปกติ หรือสมัคร Pro', 'ai_trial_used');
   if (reason === 'tokens' && lapsed) throw new HttpError(402, 'เลขาตอบคำถามทั่วไปครบสิทธิ์ที่เหลือจาก Pro แล้ว ส่งบิล สลิป หรือพิมพ์บันทึกสั้น ๆ ยังใช้ได้ตามปกติ ต่ออายุเพื่อให้เลขาตอบคำถามได้ทุกเดือน', 'ai_tokens_used');
   // With no refill date (Pro given by hand): said plainly, with where to ask for more.
   if (reason === 'tokens' && !resetsAt) throw new HttpError(402, 'เลขาตอบคำถามทั่วไปครบสิทธิ์ที่ได้รับแล้ว ส่งบิล สลิป หรือพิมพ์บันทึกสั้น ๆ ยังใช้ได้ตามปกติ', 'ai_tokens_used');
@@ -679,7 +679,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
       reply = { route: 'chat', handedOff: false, calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
         text: filesRefused,
         // Plus / Pro offered right in the chat (owner, 2026-12-04); LINE shows its plan cards for it (lineBridge.ts).
-        cards: fileTier === 'pro' ? [] : [{ kind: 'upgrade', what: /บิล|PDF/.test(filesRefused) ? 'bills' : 'excel', tiers: fileTier === 'free' ? ['plus', 'pro'] : ['pro'] }],
+        cards: fileTier === 'pro' ? [] : [{ kind: 'upgrade', what: /บิล|PDF/.test(filesRefused) ? 'bills' : 'excel', tiers: ['pro'] }],
         routing: routingRecord(decideRoute({ text: input.text }, config.routingPolicy ?? 'v2'), { tier: 'direct', reason: 'file_quota', outcome: 'direct' }) };
     } else if (lending) {
       reply = { route: 'chat', handedOff: false, cards: [], calls: [], costUsd: 0, billableUsd: 0, overheadUsd: 0, tokens: 0, promptVersion: PROMPT_VERSION,
@@ -783,7 +783,7 @@ export async function handleMessage(db: AssistantDb, deps: MessageDeps, userId: 
     modelAt = Date.now();
     reply = await runAssistant({
       brain: { tier: brainTier, deepLeft },
-      user, plan, ...(asPlan(value).tier ? { planTier: asPlan(value).tier } : {}), text: input.text, history, pageName: input.pageName, channel: input.channel, attachments: turnFiles(input),
+      user, plan, ...(asPlan(value).tier ? { planTier: asPlan(value).tier } : {}), ...(asPlan(value).week ? { week: true as const } : {}), text: input.text, history, pageName: input.pageName, channel: input.channel, attachments: turnFiles(input),
       // The account's name, never a remembered nickname: an old "เรียกผมว่า…" kept winning over a newer one.
       accountName: accountName ?? undefined, communicationProfile: selected.communicationProfile, ...(chosenTalk ? { talkMode: chosenTalk } : {}), memories: selected.memories,
       trialLeft: limits.requestLimit === null ? undefined : Math.max(0, limits.requestLimit - reserved.usedRequests),

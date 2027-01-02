@@ -32,8 +32,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (event === 'reminder-test') {
     // Keep test sends bounded and scoped to the authenticated account, never a body recipient.
     await rateLimit('line-reminder-test', userId, 1, 60);
-    // The 08:00 reminders are Plus's as well as Pro's (shared/plans.ts), so either may test them.
-    if ((await planTierForUser(user)) === 'free') throw new HttpError(402, 'การแจ้งเตือนเป็นฟีเจอร์สำหรับสมาชิก Plus และ Pro', 'pro_required');
+    if ((await planTierForUser(user)) === 'free') throw new HttpError(402, 'การแจ้งเตือนผ่าน LINE อยู่ในแพ็กเกจ Pro', 'pro_required');
   }
   // The owner's own LINE only (admin page, 2026-11-03): every card a Pro account receives, from sample data.
   if (event === 'admin-line-samples') {
