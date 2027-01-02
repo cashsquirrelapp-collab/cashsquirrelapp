@@ -1,0 +1,34 @@
+/* เพิ่มไปหน้าจอโฮม: the guide (InstallGuide.tsx) and the row on หน้าแรก (InstallStrip.tsx). */
+.ins-layer { position: fixed; inset: 0; z-index: 240; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px; padding: max(14px, env(safe-area-inset-top, 0px)) 14px max(14px, env(safe-area-inset-bottom, 0px)); font-size: 16px; line-height: 1.55; }
+.ins-layer.is-top { flex-direction: column-reverse; }
+.ins-scrim { position: absolute; inset: 0; background: rgba(28, 25, 23, 0.6); }
+.ins-box { position: relative; box-sizing: border-box; width: min(100%, 400px); padding: 22px 20px 20px; border-radius: 22px; background: #FFFFFF; color: #1C1917; text-align: center; outline: none; }
+.ins-app { display: block; margin: 0 auto; border-radius: 14px; }
+.ins-box h2 { margin: 12px 0 0; font-size: 20px; font-weight: 600; line-height: 1.45; }
+.ins-box p { margin: 6px 0 0; font-size: 15px; color: #57534E; }
+.ins-box ol { display: grid; gap: 10px; margin: 16px 0 0; padding: 0; list-style: none; text-align: left; }
+.ins-box li { display: flex; align-items: center; gap: 12px; }
+.ins-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: #F4F2F0; color: #C24A16; }
+.ins-box .ins-after { margin-top: 14px; font-size: 14px; }
+.ins-main { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; margin-top: 16px; border: 0; border-radius: 14px; background: #E65F2B; color: #FFFFFF; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.ins-main.is-quiet { background: #F4F2F0; color: #1C1917; font-size: 15px; }
+.ins-close { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: #57534E; cursor: pointer; }
+.ins-arrow { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #E65F2B; color: #FFFFFF; animation: ins-point 1.1s ease-in-out infinite; }
+.ins-layer.is-bottom-more .ins-arrow, .ins-layer.is-top .ins-arrow { align-self: flex-end; }
+.ins-layer.is-top .ins-arrow { animation-name: ins-point-up; }
+@keyframes ins-point { 0%, 100% { transform: translateY(-6px); } 50% { transform: translateY(2px); } }
+@keyframes ins-point-up { 0%, 100% { transform: translateY(6px); } 50% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .ins-arrow { animation: none; } }
+.dark .ins-box { background: #1B1C20; color: #F5F5F4; }
+.dark .ins-box p, .dark .ins-close { color: #A8A29E; }
+.dark .ins-icon, .dark .ins-main.is-quiet { background: #2A2B30; color: #FFB48A; }
+
+.ins-strip { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 8px 4px 8px 12px; border: 1px solid var(--color-brand-border, #E5E3DF); border-radius: 16px; background: #FFFFFF; }
+.ins-strip img { flex: none; border-radius: 9px; }
+.ins-strip-go { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: #1C1917; font: inherit; line-height: 1.5; text-align: left; cursor: pointer; }
+.ins-strip-go b { display: block; font-size: 15px; font-weight: 600; }
+.ins-strip-go span { display: block; font-size: 13px; color: #57534E; }
+.ins-strip-close { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; background: none; color: #57534E; cursor: pointer; }
+.dark .ins-strip { border-color: #34353A; background: #1B1C20; }
+.dark .ins-strip-go { color: #F5F5F4; }
+.dark .ins-strip-go span, .dark .ins-strip-close { color: #A8A29E; }

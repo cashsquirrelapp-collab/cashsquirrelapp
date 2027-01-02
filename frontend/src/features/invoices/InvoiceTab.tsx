@@ -8,6 +8,7 @@ import { validateChanges } from '../../../../shared/validation';
 import { applyDocumentBranding, documentIssuerFor, issuerForDocumentEdit, ISSUER_TEXT_FIELDS, profileWithIssuerDetails, type IssuerUse } from '../../../../shared/documentBranding';
 import { useLanguage } from '../../i18n/LanguageContext';
 import React, { useState, useEffect } from 'react';
+import { addingRefused } from '../billing/salesGate';
 import { createPortal } from 'react-dom';
 import { Job, Invoice, InvoiceItem, InvoiceProfile, DocumentType } from '../../../../shared/types';
 import { DocumentPreview, DOCUMENT_TYPES, DEFAULT_LOGO_HEIGHT, MIN_LOGO_HEIGHT, MAX_LOGO_HEIGHT, calculateDocumentTotals, getDocumentMeta, printDocument } from './DocumentA4';
@@ -129,6 +130,7 @@ export const InvoiceTab: React.FC<InvoiceTabProps> = ({
   // New documents (create, duplicate, import) stop here on a Free plan once the month's quota is
   // used; the server refuses them too, so this only spares the user a form they cannot save.
   const allowNewDocuments = (count = 1) => {
+    if (addingRefused()) return false;
     if (count <= quotaLeft) return true;
     onUpgradePrompt?.(plusPlan
       ? (quotaLeft === 0

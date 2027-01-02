@@ -6,6 +6,7 @@ import { useMobileLayout } from '../mobile/useMobileLayout';
 import { MobilePageHero } from '../mobile/MobilePageHero';
 import { uiInput, uiPrimaryButton, uiSecondaryButton, uiSurface } from '../../components/ui/uiStyles';
 import React from 'react';
+import { addingRefused } from '../billing/salesGate';
 import { createPortal } from 'react-dom';
 import { ChevronDown, ChevronRight, Download, MoreHorizontal, Plus, Search, Trash2, X } from 'lucide-react';
 import { AppSettings, Expense, FixedExpenseItem, Job } from '../../../../shared/types';
@@ -164,7 +165,7 @@ export default function IncomeExpenseTab(props: IncomeExpenseTabProps) {
   const categoryOptions = Array.from(new Set([...EXPENSE_CATEGORIES, ...ownCategories(settings), ...month.rows.filter(r => r.category).map(r => categoryLabel(r.category))]));
   const filtersActive = typeFilter !== 'all' || category !== 'all' || accountFilter !== 'all' || Boolean(query);
 
-  const openAdd = (preset?: { name: string; amount: number; recurring: boolean }) => setDrawer({ expense: null, preset });
+  const openAdd = (preset?: { name: string; amount: number; recurring: boolean }) => { if (!addingRefused()) setDrawer({ expense: null, preset }); };
   const openEdit = (id: string) => { const expense = expenses.find(e => e.id === id); if (expense) setDrawer({ expense }); };
   const slipCount = (id: string) => (vault?.available ? vault.files.filter(file => file.kind === 'expense' && file.jobId === id).length : 0);
   const confirmDelete = (row: ExpenseRow) => {

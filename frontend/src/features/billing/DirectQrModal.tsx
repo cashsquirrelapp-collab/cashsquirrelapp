@@ -1,15 +1,15 @@
-import type { PaidTier } from '../../../../shared/plans';
+import { checkoutParts, checkoutPartsForCharge, isLicence, type CheckoutPeriod, type CheckoutTier } from '../../../../shared/checkoutPrice';
 import React from 'react';
 import { Check, ImageDown, LoaderCircle, ShieldCheck, QrCode } from 'lucide-react';
 import { apiFetch } from '../../services/api';
 import { Modal } from '../../components/ui/Modal';
 import { uiPrimaryButton } from '../../components/ui/uiStyles';
-import { PLUS_PRICES, plusPriceParts, proPriceParts, proPricePartsForCharge, proPricing, type ProPeriod } from '../../../../shared/proPricing';
+import { checkoutLength, checkoutName, checkoutPriceLabel, webOnlyNote } from './checkoutLabels';
 import { tr } from '../../i18n/tr';
 export type DirectQrPayment = {
-  orderId: string; qrImage: string; amount: number; months: number; period: ProPeriod; expiresAt: string;
-  /** Which plan the QR pays for (Plus since 2026-11-15); none = Pro. */
-  tier?: PaidTier;
+  orderId: string; qrImage: string; amount: number; months: number; period: CheckoutPeriod; expiresAt: string;
+  /** What the QR pays for: a plan, or 'web' for ซื้อขาด; none = Pro. */
+  tier?: CheckoutTier;
 };
 /** The saved picture: the QR on white with what it pays and the amount, so it still makes sense in the photo album. */
 async function qrPicture(qr: Blob, lines: { title: string; plan: string; amount: string; until: string }): Promise<Blob> {
@@ -31,16 +31,16 @@ async function qrPicture(qr: Blob, lines: { title: string; plan: string; amount:
 }
 
 export function DirectQrModal({ period, tier = 'pro', checkout, status, error, onClose, onRetry, accountId }: {
-  period: ProPeriod; tier?: PaidTier; checkout: DirectQrPayment | null; status: 'loading' | 'pending' | 'paid' | 'expired';
+  period: CheckoutPeriod; tier?: CheckoutTier; checkout: DirectQrPayment | null; status: 'loading' | 'pending' | 'paid' | 'expired';
   error?: string; onClose: () => void; onRetry: () => void;
   /** The signed-in account, for the QR picture request. */
   accountId?: string | null;
 }) {
-  const plus = tier === 'plus';
-  const plan = plus ? { months: (PLUS_PRICES[period] ?? PLUS_PRICES.month!).months } : proPricing()[period];
+  const now = checkoutParts(tier, period);
+  const name = checkoutName(tier), length = checkoutLength(tier, now.months);
   // What the amount is made of, shown before paying (owner, 2026-10-25): the QR's own amount, so a QR made just before
   // 1 Dec 2569 keeps showing the amount it charges.
-  const parts = (checkout ? proPricePartsForCharge(checkout.months, checkout.amount / 100, tier) : undefined) ?? (plus ? plusPriceParts(period) : proPriceParts(period));
+  const parts = (checkout ? checkoutPartsForCharge(tier, checkout.months, checkout.amount / 100) : undefined) ?? now;
   const [imageFailed, setImageFailed] = React.useState(false);
   React.useEffect(() => setImageFailed(false), [checkout?.qrImage]);
   // บันทึกรูป QR (owner, 2026-11-28, from a tester): save the QR into the photo album and pay from the bank app without a
@@ -57,7 +57,7 @@ export function DirectQrModal({ period, tier = 'pro', checkout, status, error, o
       // If the picture can't be drawn on this device, the plain QR from the bank is still worth saving.
       const picture = await qrPicture(raw, {
         title: tr("สแกนจ่ายด้วยแอปธนาคาร"),
-        plan: `${plus ? tr("Krarok · แพ็กเกจ Plus") : tr("Krarok · แพ็กเกจ Pro")} ${plan.months === 12 ? tr("1 ปี") : tr("{0} เดือน", plan.months)}`,
+        plan: tr("Krarok · {0} {1}", name, length),
         amount: tr("฿{0}", parts.total.toLocaleString('th-TH')),
         until: Number.isNaN(until.getTime()) ? '' : tr("ใช้ได้ถึง {0} น.", until.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' })),
       }).catch(() => raw);
@@ -77,15 +77,16 @@ export function DirectQrModal({ period, tier = 'pro', checkout, status, error, o
   return <Modal open realMoney onClose={onClose} label={tr("สแกนเพื่อชำระเงิน")} width={440}>
     <div className="overflow-y-auto px-5 pb-4 pt-10 sm:px-7 sm:pb-5">
       <h2 className="text-xl font-bold text-brand-text dark:text-white">{tr("สแกนเพื่อชำระเงิน")}</h2>
-      <p className="mt-1 text-sm text-brand-muted">{plus ? tr("แพ็กเกจ Plus ·") : tr("แพ็กเกจ Pro ·")}{' '}{plan.months === 12 ? tr("1 ปี") : tr("{0} เดือน", plan.months)}</p>
+      <p className="mt-1 text-sm text-brand-muted">{name} · {length}</p>
+      {isLicence(tier) && <p className="mt-1 text-sm leading-relaxed text-brand-text dark:text-white" data-testid="web-only-note">{webOnlyNote()}</p>}
       <div className="my-4 flex min-h-60 items-center justify-center rounded-2xl border border-brand-border p-4 dark:border-white/10">
         {error || imageFailed || status === 'expired' ? <div className="space-y-4 py-7 text-center">
           <QrCode className="mx-auto text-brand-muted" size={40} />
           <p role="alert" className="text-sm text-brand-muted">{error || (imageFailed ? tr("โหลด QR ไม่สำเร็จ กรุณาลองอีกครั้ง") : tr("กดสร้าง QR ใหม่เพื่อชำระต่อได้เลย"))}</p>
           <button type="button" className={uiPrimaryButton} onClick={onRetry}>{tr("สร้าง QR ใหม่")}</button>
-        </div> : status === 'paid' ? <p role="status" className="text-center text-brand-muted">{plus ? tr("รับชำระแล้ว กำลังเปิดสิทธิ์ Plus…") : tr("รับชำระแล้ว กำลังเปิดสิทธิ์ Pro…")}</p>
+        </div> : status === 'paid' ? <p role="status" className="text-center text-brand-muted">{tr("รับชำระแล้ว กำลังเปิดสิทธิ์ {0}…", name)}</p>
           : checkout ? <div className="flex w-full flex-col items-center">
-            <img src={checkout.qrImage} alt={plus ? tr("QR พร้อมเพย์สำหรับชำระแพ็กเกจ Plus") : tr("QR พร้อมเพย์สำหรับชำระแพ็กเกจ Pro")} onError={() => setImageFailed(true)} referrerPolicy="no-referrer" className="aspect-square w-full max-w-64 bg-white p-2" />
+            <img src={checkout.qrImage} alt={tr("QR พร้อมเพย์สำหรับชำระ {0}", name)} onError={() => setImageFailed(true)} referrerPolicy="no-referrer" className="aspect-square w-full max-w-64 bg-white p-2" />
             {/* บันทึกรูป QR sits under the QR it saves: one flat CI pill, no gradient (owner, 2026-11-28 "ไม่สวย"). */}
             {status === 'pending' && <>
               <button type="button" onClick={() => void saveQr()} disabled={saving === 'busy'} data-testid="qr-save"
@@ -102,13 +103,13 @@ export function DirectQrModal({ period, tier = 'pro', checkout, status, error, o
           : <div role="status" className="space-y-3 text-center text-brand-muted"><LoaderCircle className="mx-auto animate-spin" size={32} /><p>{tr("กำลังสร้าง QR พร้อมสแกน…")}</p></div>}
       </div>
       <div className="space-y-2 rounded-xl bg-black/5 p-4 text-sm dark:bg-white/5">
-        <div className="flex justify-between gap-3"><span className="text-brand-muted">{plus ? tr("สิทธิ์ Plus") : tr("สิทธิ์ Pro")}</span><span>{plan.months === 12 ? tr("1 ปี") : tr("{0} เดือน", plan.months)}</span></div>
-        <div className="flex justify-between gap-3" data-testid="qr-price"><span className="text-brand-muted">{tr("ค่าสมาชิก")}</span><span className="tabular-nums">{tr("฿{0}", parts.price.toLocaleString('th-TH'))}</span></div>
+        <div className="flex justify-between gap-3"><span className="text-brand-muted">{tr("สิทธิ์ {0}", name)}</span><span>{length}</span></div>
+        <div className="flex justify-between gap-3" data-testid="qr-price"><span className="text-brand-muted">{checkoutPriceLabel(tier)}</span><span className="tabular-nums">{tr("฿{0}", parts.price.toLocaleString('th-TH'))}</span></div>
         <div className="flex justify-between gap-3" data-testid="qr-fee"><span className="text-brand-muted">{tr("ค่าธรรมเนียมชำระเงิน")}</span><span className="tabular-nums">{tr("฿{0}", parts.fee.toLocaleString('th-TH'))}</span></div>
         <div className="flex justify-between gap-3 border-t border-brand-border pt-2 dark:border-white/10"><span className="text-brand-muted">{tr("ชำระครั้งเดียว")}</span><strong className="text-lg text-brand-primary">{tr("฿{0}", parts.total.toLocaleString('th-TH'))}</strong></div>
       </div>
       {!error && status === 'pending' && <p role="status" className="mt-4 flex items-center justify-center gap-2 text-xs text-brand-muted"><LoaderCircle size={15} className="shrink-0 animate-spin" />{tr("รอรับชำระ · เปิดแอปธนาคารแล้วสแกน QR")}</p>}
-      <p className="mt-3 text-center text-xs text-brand-muted">{plus ? tr("ชำระสำเร็จแล้ว Plus เปิดอัตโนมัติ · ไม่ต่ออายุอัตโนมัติ") : tr("ชำระสำเร็จแล้ว Pro เปิดอัตโนมัติ · ไม่ต่ออายุอัตโนมัติ")}</p>
+      <p className="mt-3 text-center text-xs text-brand-muted">{tr("ชำระสำเร็จแล้ว {0} เปิดอัตโนมัติ · ไม่ต่ออายุอัตโนมัติ", name)}</p>
       <button type="button" onClick={onClose} className="mt-4 w-full rounded-xl border border-brand-border px-4 py-3 text-sm dark:border-white/10">{tr("ปิดหน้าต่าง")}</button>
       <p className="mt-4 flex items-center justify-center gap-1 text-xs text-brand-muted"><ShieldCheck size={14} />{tr("รับชำระเงินอย่างปลอดภัย")}</p>
     </div>

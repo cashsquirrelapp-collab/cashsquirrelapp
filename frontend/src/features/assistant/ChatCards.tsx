@@ -162,7 +162,7 @@ function Sources({ card }: { card: SourcesCard }) {
 // on espresso with gold, Plus on peach — with เลขากระรอก in that plan's official outfit (scripts/line-plan-outfits, never
 // redrawn), the price, what it gives for this, and a CI orange button into the plans page with that plan chosen.
 function Upgrade({ card, onNavigate }: { card: UpgradeCard; onNavigate: (path: string) => void }) {
-  const tiers = (['pro', 'plus'] as const).filter(tier => card.tiers.includes(tier));
+  const tiers = (['pro'] as const).filter(tier => card.tiers.includes(tier));
   if (!tiers.length) return null;
   const give = (tier: 'plus' | 'pro') => {
     const limits = PLAN_LIMITS[tier];

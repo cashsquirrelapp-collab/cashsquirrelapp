@@ -6,6 +6,7 @@ import { useMobileLayout } from '../mobile/useMobileLayout';
 import { MobilePageHero } from '../mobile/MobilePageHero';
 import { imageFileToDataUrl } from '../../services/images';
 import React, { useState, useMemo, useEffect } from 'react';
+import { addingRefused } from '../billing/salesGate';
 import { Job, Goal, AppSettings, GoalTransaction, Expense } from '../../../../shared/types';
 import { formatCurrency, getMonthKey, dateLocale, currentMonthKeyNow } from '../../utils';
 import { DashboardPeriodPicker } from '../dashboard/DashboardPeriodPicker';
@@ -520,6 +521,7 @@ export default function SplitTab({
 
   // A fresh form every time, so values from a goal edited earlier never leak into a new one.
   const openAddGoal = () => {
+    if (addingRefused()) return;
     setFormName(''); setFormType('save'); setFormTarget(''); setFormCurrent(''); setFormDeadline('');
     setFormEmoji(''); setFormIcon('piggy'); setFormBg(GOAL_COLORS[0].bg); setFormAcc(GOAL_COLORS[0].acc); setFormImageUrl(''); setFormAllocatedPercentage('0');
     setFormAdvancedOpen(true); // picking an icon or photo is part of making a goal

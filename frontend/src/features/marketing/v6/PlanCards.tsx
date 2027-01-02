@@ -1,94 +1,73 @@
-// The plan cards on the landing (owner, 2026-12-08: "เอาแค่ตัวการ์ด" like the app's plans page, not its hero or
-// background; the Free squirrel in its starter outfit; a "คุ้มสุด" tag to cheer the year). The cards copy the app's
-// computer cards (features/billing/plans.css .pf-tiers): each plan's gradient top with เลขากระรอก in the plan's outfit
-// (never redrawn), the price for the chosen period, and what the plan gives from shared/planPitch.ts. Prices come from
-// shared/proPricing.ts, so the landing never says another price than the checkout.
+// The plan cards on the landing (owner, 2026-12-08: "เอาแค่ตัวการ์ด" like the app's plans page, not its hero or background).
+// Two things are sold since 2 Jan 2570 (shared/salesSystem.ts): ซื้อขาด once for the website, and Pro by the month with LINE
+// and เลขา. What each gives and leaves out comes from shared/planPitch.ts and the prices from the checkout's own files, so
+// the landing never says another price than the checkout.
 import React from 'react';
-import { AlarmClock, BarChart3, ChevronRight, BellRing, Calculator, FileSpreadsheet, FileText, FolderOpen, Infinity as InfinityIcon, Layers, MessageCircle, NotebookPen, Palette, PenLine, Receipt, Send, Star } from 'lucide-react';
-import { PLAN_PITCH } from '../../../../../shared/planPitch';
-import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, formatBaht, planPriceDetails, type ProPeriod } from '../../../../../shared/proPricing';
+import { AlarmClock, BarChart3, BellRing, Calculator, ChevronRight, FileSpreadsheet, FileText, FolderOpen, KanbanSquare, Layers, MessageCircle, Minus, NotebookPen, PenLine, Receipt, Undo2 } from 'lucide-react';
+import { PLAN_PITCH, SOLD_PLANS, type SoldPlan } from '../../../../../shared/planPitch';
+import { formatBaht, proPriceDetails } from '../../../../../shared/proPricing';
+import { LICENCE_PRICES } from '../../../../../shared/salesSystem';
+import { LicenceCountdown, useLicenceSale } from '../../billing/promoNotice';
+import { planExamples } from '../../billing/planExamples';
 import { keep } from '../v7/keep';
 import { SiteSquirrel, type SquirrelPose } from '../v7/SiteSquirrel';
 import { tr } from '../../../i18n/tr';
-import { FEATURE_KEYS, FeaturePeek } from './FeatureExamples';
+import { FeaturePeek, type FeatureKey } from './FeatureExamples';
 
-type Tier = 'free' | 'plus' | 'pro';
 type Icon = React.ComponentType<{ size?: number; strokeWidth?: number }>;
-const ICONS: Record<Tier, Icon[]> = {
-  free: [MessageCircle, NotebookPen, Receipt, FileText, AlarmClock, PenLine],
-  plus: [Layers, Palette, BellRing, Send, Receipt, AlarmClock],
-  pro: [Layers, InfinityIcon, Calculator, BarChart3, FileSpreadsheet, FolderOpen, AlarmClock],
+const ICONS: Record<SoldPlan, Icon[]> = {
+  web: [KanbanSquare, NotebookPen, FileSpreadsheet, FileText, BellRing, FolderOpen, PenLine],
+  pro: [Layers, MessageCircle, AlarmClock, Receipt, BarChart3, Calculator, FolderOpen, Undo2],
 };
-const BADGE: Record<Tier, string> = { free: 'เริ่มต้น', plus: 'ยอดนิยม', pro: 'แนะนำ' };
-const PER: Record<ProPeriod, string> = { month: '/ เดือน', quarter: '/ 3 เดือน', halfYear: '/ 6 เดือน', year: '/ ปี' };
-// Paying ahead first, the month last, as on the plans page; it opens on the month (the small figure first).
-const PERIODS: { id: ProPeriod; label: string }[] = ([
-  { id: 'year', label: '1 ปี' }, { id: 'quarter', label: '3 เดือน' }, { id: 'month', label: 'รายเดือน' },
-] as const).filter(item => PRO_CHECKOUT_OPEN[item.id]);
-
-// The landing's own extra lines after the shared pitch (owner, 2026-12-08: the client sign-off link is worth showing
-// here); the app's and LINE's plan cards stay as shared/planPitch.ts says. Each has an example (FeatureExamples.tsx).
-const EXTRA: Record<Tier, string[]> = { free: ['ส่งลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคาได้ทันที'], plus: [], pro: [] };
-const lines = (tier: Tier) => {
-  const pitch = PLAN_PITCH[tier];
-  return [...(pitch.from ? [tr(pitch.from)] : []), ...pitch.lines.map(line => tr(line.text, ...line.args)), ...EXTRA[tier].map(line => tr(line))];
-};
-const isExtra = (tier: Tier, index: number) => index >= lines(tier).length - EXTRA[tier].length;
+const BADGE: Record<SoldPlan, string> = { web: 'จ่ายครั้งเดียว', pro: 'แนะนำ' };
+// The landing's own extra line after the shared pitch (owner, 2026-12-08: the client sign-off link is worth showing here).
+const EXTRA: Record<SoldPlan, { text: string; example: FeatureKey }[]> = { web: [{ text: 'ส่งลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคาได้ทันที', example: 'sign' }], pro: [] };
+/** A card's lines, and which example each opens (planExamples order, then the extra ones). */
+const LINES: Record<SoldPlan, (FeatureKey | null)[]> = { web: ['board', 'cats', 'records', 'brand', null, 'vault'], pro: ['chat', 'alarm', 'slipPro', 'report', 'tax', 'vault', null] };
+const keysOf = (plan: SoldPlan): FeatureKey[] => [...planExamples(plan), ...EXTRA[plan].map(item => item.example)];
 
 /** One squirrel on the whole landing, a pose per plan (owner, 2026-12-22); the app's plans page keeps its outfits. */
-const POSE: Record<'free' | 'plus' | 'pro', SquirrelPose> = { free: 'wave', plus: 'check', pro: 'baht' };
+const POSE: Record<SoldPlan, SquirrelPose> = { web: 'check', pro: 'baht' };
 
-export function PlanCards({ loginHref, lineHref }: { loginHref: string; lineHref: string }) {
-  const [period, setPeriod] = React.useState<ProPeriod>('month');
-  const [peek, setPeek] = React.useState<{ tier: Tier; index: number } | null>(null);
+export function PlanCards({ loginHref }: { loginHref: string; lineHref?: string }) {
+  const onSale = useLicenceSale();
+  const [peek, setPeek] = React.useState<{ plan: SoldPlan; index: number } | null>(null);
   const closePeek = React.useCallback(() => setPeek(null), []);
   const movePeek = React.useCallback((index: number) => setPeek(current => (current ? { ...current, index } : current)), []);
-  const yearDeal = { plus: PLUS_CHECKOUT_OPEN.year ? planPriceDetails('plus', 'year') : undefined, pro: planPriceDetails('pro', 'year') };
-  const bestPct = Math.max(yearDeal.plus?.savingPct ?? 0, yearDeal.pro?.savingPct ?? 0);
-  const priceOf = (tier: 'plus' | 'pro') => {
-    const shown: ProPeriod = tier === 'plus' && !PLUS_CHECKOUT_OPEN[period] ? 'month' : period;
-    const deal = planPriceDetails(tier, shown)!;
-    const year = yearDeal[tier];
-    const save = shown === 'month' ? (year && year.saving > 0 ? tr('1 ปี ประหยัด {0}', formatBaht(year.saving)) : '') : (deal.saving > 0 ? tr('ประหยัด {0}', formatBaht(deal.saving)) : '');
-    return { amount: deal.price, per: tr(PER[shown]), save };
-  };
+  const licence = onSale ? LICENCE_PRICES.sale : LICENCE_PRICES.regular;
+  const cta = (plan: SoldPlan) => (plan === 'web' ? tr('เริ่มใช้และซื้อขาด') : tr('ทดลอง Pro ฟรี 7 วัน'));
   return (
     <div className="pc6">
-      {PERIODS.length > 1 && (
-        <div className="pc6-switch" role="radiogroup" aria-label={tr('เลือกรอบการจ่าย')}>
-          {PERIODS.map(item => (
-            <button key={item.id} type="button" role="radio" aria-checked={item.id === period} className={item.id === period ? 'is-on' : undefined} onClick={() => setPeriod(item.id)}>
-              {tr(item.label)}
-              {item.id === 'year' && bestPct > 0 && <span className="pc6-best"><Star size={11} strokeWidth={0} fill="currentColor" aria-hidden="true" />{tr('คุ้มสุด −{0}%', bestPct)}</span>}
-            </button>
-          ))}
-        </div>
-      )}
       <p className="pc6-hint">{tr('กดที่แต่ละข้อเพื่อดูตัวอย่างว่าใช้งานจริงเป็นอย่างไร')}</p>
       <div className="pc6-cards">
-        {(['free', 'plus', 'pro'] as const).map(tier => {
-          const price = tier === 'free' ? { amount: 0, per: '', save: '' } : priceOf(tier);
+        {SOLD_PLANS.map(plan => {
+          const pitch = PLAN_PITCH[plan], keys = keysOf(plan);
+          const lines: { text: string; example: FeatureKey | null; lead?: boolean; extra?: boolean }[] = [
+            ...(pitch.from ? [{ text: tr(pitch.from), example: null, lead: true }] : []),
+            ...pitch.lines.map((line, index) => ({ text: tr(line.text, ...line.args), example: LINES[plan][index] ?? null })),
+            ...EXTRA[plan].map(item => ({ text: tr(item.text), example: item.example, extra: true })),
+          ];
           return (
-            <article key={tier} className={`pc6-card is-${tier}`} data-tier={tier}>
+            <article key={plan} className={`pc6-card is-${plan}`} data-tier={plan}>
               <div className="pc6-hero">
                 <span className="pc6-glow" aria-hidden="true" />
-                <SiteSquirrel pose={POSE[tier]} className="pc6-char" />
-                <span className="pc6-badge">{tr(BADGE[tier])}</span>
-                <h3 className="pc6-name">{tier === 'free' ? 'Free' : tier === 'plus' ? 'Plus' : 'Pro'}</h3>
-                <p className="pc6-for">{tr(PLAN_PITCH[tier].lead)}</p>
-                <p className="pc6-price"><span className="pc6-figure">{formatBaht(price.amount)}</span>{price.per && <span className="pc6-per">{price.per}</span>}</p>
-                {price.save && <span className="pc6-save">{price.save}</span>}
+                <SiteSquirrel pose={POSE[plan]} className="pc6-char" />
+                <span className="pc6-badge">{tr(BADGE[plan])}</span>
+                <h3 className="pc6-name">{plan === 'web' ? tr('ซื้อขาด') : 'Pro'}</h3>
+                <p className="pc6-for">{tr(pitch.lead)}</p>
+                <p className="pc6-price"><span className="pc6-figure">{formatBaht(plan === 'web' ? licence.price : proPriceDetails('month')!.price)}</span>
+                  {plan === 'web' && onSale && <s className="pc6-was"><span className="pc6-sr">{tr('ราคาปกติ')} </span>{formatBaht(LICENCE_PRICES.regular.price)}</s>}
+                  <span className="pc6-per">{plan === 'web' ? tr('ครั้งเดียว') : tr('/ เดือน')}</span></p>
+                {plan === 'web' && onSale && <LicenceCountdown className="pc6-count" />}
               </div>
               <ul className="pc6-list">
-                {lines(tier).map((line, index) => {
-                  const ItemIcon = ICONS[tier][index] ?? FileText;
-                  const isFrom = index === 0 && tier !== 'free';
-                  const example = isFrom ? -1 : tier === 'free' ? index : index - 1;
-                  const inner = <><span className="pc6-icon" aria-hidden="true"><ItemIcon size={16} strokeWidth={2.2} /></span><span className="pc6-text">{keep(line)}{isExtra(tier, index) ? <span className="pc6-new">{tr('ใหม่')}</span> : null}</span></>;
+                {lines.map((line, index) => {
+                  const ItemIcon = ICONS[plan][index] ?? FileText;
+                  const inner = <><span className="pc6-icon" aria-hidden="true"><ItemIcon size={16} strokeWidth={2.2} /></span><span className="pc6-text">{keep(line.text)}</span></>;
                   return (
-                    <li key={line} className={isFrom ? 'is-lead' : undefined}>
-                      {example < 0 || !FEATURE_KEYS[tier][example] ? inner : (
-                        <button type="button" className="pc6-peek" onClick={() => setPeek({ tier, index: example })}>
+                    <li key={line.text} className={line.lead ? 'is-lead' : undefined}>
+                      {!line.example ? inner : (
+                        <button type="button" className="pc6-peek" onClick={() => setPeek({ plan, index: keys.indexOf(line.example!) })}>
                           {inner}<span className="pc6-see"><span className="pc6-sr">{tr('ดูตัวอย่าง')}</span><ChevronRight size={14} strokeWidth={2.6} aria-hidden="true" /></span>
                         </button>
                       )}
@@ -96,19 +75,14 @@ export function PlanCards({ loginHref, lineHref }: { loginHref: string; lineHref
                   );
                 })}
               </ul>
-              <a className="pc6-cta" href={tier === 'free' ? lineHref : loginHref} {...(tier === 'free' ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
-                {tier === 'free' ? tr('เริ่มใช้ฟรีผ่าน LINE') : tier === 'plus' ? tr('สมัคร Plus') : tr('สมัคร Pro')}
-              </a>
+              {pitch.without && <ul className="pc6-without">{pitch.without.map(line => <li key={line.text}><Minus size={15} strokeWidth={2.4} aria-hidden="true" /><span>{keep(tr(line.text, ...line.args))}</span></li>)}</ul>}
+              <a className="pc6-cta" href={loginHref}>{cta(plan)}</a>
             </article>
           );
         })}
       </div>
-      <p className="pc6-note">{tr('ราคายังไม่รวมค่าธรรมเนียมชำระเงิน ยอดที่ต้องจ่ายจริงแสดงก่อนกดจ่ายทุกครั้ง')} · {tr('ยกเลิกได้ทุกเมื่อ')}</p>
-      {peek && (
-        <FeaturePeek tier={peek.tier} index={peek.index} onMove={movePeek} onClose={closePeek}
-          ctaHref={peek.tier === 'free' ? lineHref : loginHref} ctaExternal={peek.tier === 'free'}
-          ctaLabel={peek.tier === 'free' ? tr('เริ่มใช้ฟรีผ่าน LINE') : peek.tier === 'plus' ? tr('สมัคร Plus') : tr('สมัคร Pro')} />
-      )}
+      <p className="pc6-note">{tr('สมาชิกใหม่ใช้ Pro ได้ฟรี 7 วัน แล้วค่อยเลือกซื้อขาดหรือสมัคร Pro')}<br />{tr('ราคายังไม่รวมค่าธรรมเนียมชำระเงิน ยอดที่ต้องจ่ายจริงแสดงก่อนกดจ่ายทุกครั้ง')}</p>
+      {peek && <FeaturePeek keys={keysOf(peek.plan)} index={peek.index} onMove={movePeek} onClose={closePeek} ctaHref={loginHref} ctaLabel={cta(peek.plan)} />}
     </div>
   );
 }

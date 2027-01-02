@@ -13,7 +13,14 @@ import { rememberLineContinue } from '../features/assistant/lineContinue';
 import { notePage } from '../features/assistant/greeting';
 import { CARD_CONSENT_VERSION, type CardOptions } from '../../../shared/cardConsent';
 import { leftBehindSubscription } from '../../../shared/leftBehindSubscription';
-import { PLUS_PRICES, proPricePartsForCharge, proPricing, type ProPeriod } from '../../../shared/proPricing';
+import type { ProPeriod } from '../../../shared/proPricing';
+import { checkoutParts, checkoutPartsForCharge, type CheckoutPeriod, type CheckoutTier } from '../../../shared/checkoutPrice';
+import { LICENCE_PERIOD, LICENCE_TIER, LOCKED_CODE, salesAccess } from '../../../shared/salesSystem';
+import type { SalesWindowKind } from '../features/billing/SalesWindow';
+import { markSalesNotice, salesNoticeDue } from '../features/billing/salesNotice';
+import { InstallStrip } from '../features/install/InstallStrip';
+import { setSalesGate } from '../features/billing/salesGate';
+import { useLicenceSale } from '../features/billing/promoNotice';
 import { setAssistantOutfit } from '../components/mascot/assistantOutfit';
 import { PLAN_LIMITS, paidTierOfPlan, spaceLabel, type PaidTier, type PlanTier } from '../../../shared/plans';
 import PageHeader from '../components/ui/PageHeader';
@@ -64,6 +71,7 @@ const ProGuide = lazy(() => import('../features/assistant/ProGuide'));
 const LineKvBanner = lazy(() => import('../features/notifications/LineKvBanner'));
 const BroadcastPrompt = lazy(() => import('../features/broadcast/BroadcastPrompt'));
 const PopupBanners = lazy(() => import('../features/popups/PopupBanners'));
+const SalesWindow = lazy(() => import('../features/billing/SalesWindow'));
 const NewYearCard = lazy(() => import('../features/popups/NewYearCard'));
 import { newYearCardDue } from '../features/popups/newYear';
 const SetupWheel = lazy(() => import('../features/setup/SetupWheel'));
@@ -260,8 +268,14 @@ function checkoutPendingOwner(): string | null {
   catch { return null; }
 }
 
-function markCheckoutPending(userId: string): void {
-  try { sessionStorage.setItem(CHECKOUT_PENDING_OWNER_KEY, userId); }
+// What is being waited for: ซื้อขาด is confirmed by the account's licence, a plan by its subscription.
+const CHECKOUT_PENDING_WEB_KEY = 'krarok.checkoutPendingWeb';
+const waitingForLicence = (): boolean => { try { return sessionStorage.getItem(CHECKOUT_PENDING_WEB_KEY) === '1'; } catch { return false; } };
+function markCheckoutPending(userId: string, tier?: CheckoutTier): void {
+  try {
+    sessionStorage.setItem(CHECKOUT_PENDING_OWNER_KEY, userId);
+    if (tier) sessionStorage.setItem(CHECKOUT_PENDING_WEB_KEY, tier === LICENCE_TIER ? '1' : '0');
+  }
   catch { /* The live effect still polls; only reload recovery is unavailable. */ }
 }
 
@@ -269,6 +283,7 @@ function clearCheckoutPending(userId?: string): void {
   try {
     if (!userId || sessionStorage.getItem(CHECKOUT_PENDING_OWNER_KEY) === userId) {
       sessionStorage.removeItem(CHECKOUT_PENDING_OWNER_KEY);
+      sessionStorage.removeItem(CHECKOUT_PENDING_WEB_KEY);
     }
   } catch { /* Storage can be unavailable in a restricted browser context. */ }
 }
@@ -853,7 +868,7 @@ export default function App() {
 
   /** ตั้งค่าให้ครบ (features/setup): the signed-in person's own account, once its records are here. */
   const setupWheel = (place: 'sidebar' | 'bar' | 'phone') => (session && !session.isGuest && !financeGroupId && accountLoaded
-    ? <Suspense fallback={null}><SetupWheel key={session.user.id} account={session.user.id} place={place} jobs={jobs} expenses={expenses} settings={settings} onImport={() => setIsImportOpen(true)}
+    ? <Suspense fallback={null}><SetupWheel key={session.user.id} account={session.user.id} place={place} jobs={jobs} expenses={expenses} settings={settings} onImport={openImport}
         lineLinked={Boolean(notifSettings.lineUserId)} onConnectLine={() => { setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 })); navigateTab('settings'); }}  /></Suspense>
     : null);
 
@@ -1519,18 +1534,20 @@ export default function App() {
     void apiJson<any>('/api/billing', { signal: controller.signal, headers: { 'X-Account-ID': session.user.id } })
       .then(result => { if (!controller.signal.aborted) {
         setCheckoutReady(result.checkout_ready === true);
+        if (typeof result.licence === 'boolean') setWebLicence(result.licence);
       } })
       .catch(() => { /* Checkout remains closed when readiness cannot be checked. */ });
     return () => controller.abort();
   }, [session?.user?.id, session?.isGuest, activeTab, billingBusy]);
-  const [qrPayment, setQrPayment] = useState<{ period: ProPeriod; tier: PaidTier; checkout: DirectQrPayment | null; status: 'loading' | 'pending' | 'paid' | 'expired'; error?: string } | null>(null);
+  const [qrPayment, setQrPayment] = useState<{ period: CheckoutPeriod; tier: CheckoutTier; checkout: DirectQrPayment | null; status: 'loading' | 'pending' | 'paid' | 'expired'; error?: string } | null>(null);
   const qrAttempt = React.useRef(0);
-  const [preparingCard, setPreparingCard] = useState<{ period: ProPeriod; tier: PaidTier } | null>(null);
+  const [preparingCard, setPreparingCard] = useState<{ period: CheckoutPeriod; tier: CheckoutTier } | null>(null);
   // เลขา's free monthly allowance for accounts without a paid plan (FREE_MONTHLY_TOKENS on the server; 0 = off).
   const [freeMonthlyTokens, setFreeMonthlyTokens] = useState(0);
-  // This month's bills read by เลขา, shown on the plans page (owner, 2026-12-04: "ใช้ไป X จาก 10 ใบ").
-  const [billUsage, setBillUsage] = useState<{ used: number; limit: number | null } | null>(null);
-  const [plusOnSale, setPlusOnSale] = useState(false);
+  // Paid once, for ซื้อขาด or any plan (shared/salesSystem.ts); null until the server has said, and then nobody is locked.
+  const [webLicence, setWebLicence] = useState<boolean | null>(null);
+  const [salesLock, setSalesLock] = useState(true);
+  const [salesWindow, setSalesWindow] = useState<SalesWindowKind | null>(null);
   const [embeddedPayment, setEmbeddedPayment] = useState<EmbeddedPayment | null>(null);
   const [billingPollVersion, setBillingPollVersion] = useState(0);
   const billingUserId = session?.isGuest ? null : session?.user?.id || null;
@@ -1545,7 +1562,7 @@ export default function App() {
     if (subscriptionOwnerRef.current === billingUserId) return;
     subscriptionOwnerRef.current = billingUserId;
     billingRequestRef.current += 1;
-    setSubscription(null);
+    setSubscription(null); setWebLicence(null); setSalesWindow(null);
     setBillingBusy(false);
     setEmbeddedPayment(null); setPreparingCard(null);
     setQrPayment(null); qrAttempt.current++;
@@ -1591,6 +1608,15 @@ export default function App() {
     : isPaidActive ? (subscription!.plan === 'admin_grant' ? 'pro' : paidTierOfPlan(subscription!.plan)) : 'free';
   const isPro = planTier === 'pro';
   const isPlus = planTier === 'plus';
+  // Who may add records (owner, 2027-01-02): read again at the moment the lock starts, which the sale's clock renders.
+  useLicenceSale();
+  const addLocked = Boolean(session) && !session?.isGuest && !salesAccess({ tier: planTier, licence: webLicence !== false, lock: salesLock }).add;
+  const addLockedRef = useRef(addLocked);
+  addLockedRef.current = addLocked;
+  const addingRefused = () => { if (!addLockedRef.current) return false; setSalesWindow('locked'); return true; };
+  useEffect(() => { setSalesGate(addingRefused); return () => setSalesGate(() => false); }, []);
+  const openAddJob = () => { if (!addingRefused()) setIsAddJobOpen(true); };
+  const openImport = () => { if (!addingRefused()) setIsImportOpen(true); };
   /** Plus or Pro: เลขา on a paid allowance and the 08:00 reminders. */
   const hasPaidPlan = planTier !== 'free';
   // เลขากระรอก dresses for the plan everywhere in the app: Pro's suit, Plus's white shirt, Free the plain squirrel.
@@ -1648,14 +1674,6 @@ export default function App() {
   // Every personal account asks once whether เลขา is on for it: the owner can give an account trial tokens without Pro
   // (backend/src/ai/testers.ts, 2026-11-04); everyone else gets plan 'none' and keeps the chat's try mode.
   const assistantCheckId = session && !session.isGuest && isPhaseOneFeatureAvailable('assistant', fullFeatureAccess) ? session.user.id : null;
-  useEffect(() => {
-    if (activeTab !== 'plans' || !assistantCheckId || financeGroupId) return;
-    const controller = new AbortController();
-    void import('../features/assistant/assistantApi').then(({ readAssistantStatus }) => readAssistantStatus(assistantCheckId, controller.signal, true))
-      .then(status => { if (!controller.signal.aborted) setBillUsage(status.bills ?? null); })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [activeTab, assistantCheckId, financeGroupId]);
   // Why the real เลขา is not on for this account, shown to system admins under the chat (never to members).
   const [assistantNote, setAssistantNote] = useState<string | null>(null);
   // The real notifications thread, for every account that sees the chat (it does not need the AI).
@@ -1916,9 +1934,9 @@ export default function App() {
     finally { if (billingUserRef.current === userId) setBillingBusy(false); }
   };
 
-  const handleUpgrade = async (requestedMethod?: unknown, period: ProPeriod = 'month', options: Pick<CardOptions, 'autoRenew' | 'saveCard'> = { autoRenew: true, saveCard: true }, quietError = false, tier: PaidTier = 'pro') => {
-    // Plus is sold by the month, 3 months or a year (owner, 2026-12-04); anything else falls back to a month.
-    if (tier === 'plus' && !PLUS_PRICES[period]) period = 'month';
+  const handleUpgrade = async (requestedMethod?: unknown, period: CheckoutPeriod = 'month', options: Pick<CardOptions, 'autoRenew' | 'saveCard'> = { autoRenew: true, saveCard: true }, quietError = false, tier: CheckoutTier = 'pro') => {
+    // ซื้อขาด is paid once: nothing renews and no card is kept (owner, 2027-01-02).
+    if (tier === LICENCE_TIER) { period = LICENCE_PERIOD; options = { autoRenew: false, saveCard: false }; }
     const paymentMethod = requestedMethod === 'promptpay' ? 'promptpay' : 'card';
     const currentUser = session?.user;
     if (session?.isGuest) {
@@ -1951,24 +1969,24 @@ export default function App() {
         // when app entitlement or Checkout catalog validation is unavailable.
         body: JSON.stringify({ action: hasOpenStripeSubscription
           ? 'portal'
-          : paymentMethod === 'promptpay' ? 'promptpay_checkout' : 'checkout', ...(hasOpenStripeSubscription ? {} : { period, ...(tier === 'plus' ? { tier } : {}), ...(paymentMethod === 'card' ? { ...options, consentVersion: CARD_CONSENT_VERSION } : {}) }) }),
+          : paymentMethod === 'promptpay' ? 'promptpay_checkout' : 'checkout', ...(hasOpenStripeSubscription ? {} : { period, ...(tier === 'pro' ? {} : { tier }), ...(paymentMethod === 'card' ? { ...options, consentVersion: CARD_CONSENT_VERSION } : {}) }) }),
       });
       if (billingUserRef.current !== userId) return;
       if (qrAttempt.current !== attempt) { setBillingBusy(false); return false; }
       setPreparingCard(null);
       if (result.destination === 'qr') {
-        const expected = tier === 'plus' ? { months: PLUS_PRICES[period]!.months } : proPricing()[period];
+        const expected = checkoutParts(tier, period);
         const image = new URL(result.qrImage);
         // Either date's price for this period (a QR made just before 1 Dec 2569 keeps its amount).
-        if (result.period !== period || result.months !== expected.months || (result.tier ?? 'pro') !== tier || !proPricePartsForCharge(expected.months, result.amount / 100, tier)
+        if (result.period !== period || result.months !== expected.months || (result.tier ?? 'pro') !== tier || !checkoutPartsForCharge(tier, expected.months, result.amount / 100)
           || !result.orderId || image.protocol !== 'https:' || !image.hostname.endsWith('.stripe.com')) throw new Error(tr("ข้อมูล QR ไม่ตรงกับแพ็กเกจที่เลือก"));
-        markCheckoutPending(userId); setBillingPollVersion(version => version + 1);
+        markCheckoutPending(userId, tier); setBillingPollVersion(version => version + 1);
         if (qrAttempt.current === attempt) setQrPayment({ period, tier, checkout: result, status: 'pending' });
         setBillingBusy(false); return;
       }
       if (result.destination === 'paid_pending') {
         if (qrAttempt.current === attempt) setQrPayment(null);
-        markCheckoutPending(userId);
+        markCheckoutPending(userId, tier);
         setBillingPollVersion(version => version + 1);
         setBillingBusy(false);
         return;
@@ -1977,7 +1995,7 @@ export default function App() {
         if (qrAttempt.current === attempt) setQrPayment(null);
         if (!result.clientSecret || !result.publishableKey || !result.expiresAt || !result.amount)
           throw new Error(tr("ข้อมูลการชำระเงินไม่ครบถ้วน"));
-        markCheckoutPending(userId);
+        markCheckoutPending(userId, tier);
         setBillingPollVersion(version => version + 1);
         setEmbeddedPayment({ ...result, tier: result.tier ?? tier });
         setBillingBusy(false);
@@ -2089,7 +2107,19 @@ export default function App() {
           if (request === billingRequestRef.current) {
             const nextSubscription = billingSubscription(result.subscription, true);
             setSubscription(nextSubscription);
-            if (isConfirmedCheckoutSubscription(nextSubscription)) {
+            if (typeof result.licence === 'boolean') setWebLicence(result.licence);
+            // ซื้อขาด: paid once the server says the account has it. No plan starts, so there is no arrival to play.
+            if (waitingForLicence()) {
+              if (result.licence === true) {
+                clearCheckoutPending(userId);
+                setEmbeddedPayment(null);
+                setQrPayment(null); qrAttempt.current++;
+                updateCheckoutQuery(true);
+                setSalesWindow(null);
+                triggerAlert(tr("ซื้อขาดเรียบร้อยแล้ว"), tr("บัญชีนี้ใช้ Krarok บนเว็บได้ตลอด ไม่ต้องชำระเพิ่ม"));
+                return;
+              }
+            } else if (isConfirmedCheckoutSubscription(nextSubscription)) {
               clearCheckoutPending(userId);
               setEmbeddedPayment(null);
               setQrPayment(null); qrAttempt.current++;
@@ -2116,7 +2146,7 @@ export default function App() {
         if (!pendingAlertShown && ['success', 'promptpay-success'].includes(checkoutResult || '')
           && attempt >= 5 && billingUserRef.current === userId) {
           pendingAlertShown = true;
-          triggerAlert(tr("รับข้อมูลการชำระเงินแล้ว"), tr("กำลังตรวจสอบยอดชำระ ระบบจะเปิด Pro ให้อัตโนมัติเมื่อยืนยันสำเร็จ"));
+          triggerAlert(tr("รับข้อมูลการชำระเงินแล้ว"), tr("กำลังตรวจสอบยอดชำระ ระบบจะเปิดสิทธิ์ให้อัตโนมัติเมื่อยืนยันสำเร็จ"));
         }
         const delay = attempt < 9 ? 1000 : attempt < 19 ? 5000 : 15000;
         attempt += 1;
@@ -2168,7 +2198,8 @@ export default function App() {
       // The server's plan switches, whatever a billing poll is doing meanwhile.
       if (billingUserRef.current === user.id) {
         setFreeMonthlyTokens(Number.isInteger(result.free_monthly_tokens) && result.free_monthly_tokens > 0 ? result.free_monthly_tokens : 0);
-        setPlusOnSale(result.plus_on_sale === true);
+        if (typeof result.web_licence === 'boolean') setWebLicence(result.web_licence);
+        setSalesLock(result.sales_lock !== false);
       }
       cloudReadyRef.current = owner;
       financeConflictRef.current=false;setLoadedFinanceOwner(owner);
@@ -2199,6 +2230,8 @@ export default function App() {
       settleImport({ state: 'failed', error: formatError(error) });
       if (sessionRef.current?.user?.id !== user.id || financeOwnerRef.current!==owner) return;
       if (error.status === 409) {cloudReadyRef.current = null;financeConflictRef.current=true;}
+      // The server's word on the lock, when this page still believed the account could add.
+      if (error.code === LOCKED_CODE) { setWebLicence(false); setSalesWindow('locked'); }
       setLastCloudError(formatError(error)); setCloudSyncStatus('failed');
       fireMascot({ mood: 'alert', tone: 'error', title: tr("บันทึกข้อมูลไม่สำเร็จ"), message: tr("{0} ข้อมูลยังอยู่ในหน้านี้ กรุณาสำรองข้อมูลก่อนโหลดหน้าใหม่หรือปิดหน้าเว็บ", formatError(error)), duration: 9000 });
     }
@@ -2420,7 +2453,7 @@ export default function App() {
       const file = (event as CustomEvent<{ file?: unknown }>).detail?.file;
       if (!(file instanceof File)) return;
       setImportFile(file);
-      setIsImportOpen(true);
+      openImport();
     };
     window.addEventListener(IMPORT_FILE_EVENT, onFile);
     return () => window.removeEventListener(IMPORT_FILE_EVENT, onFile);
@@ -2458,17 +2491,17 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     const jobId = params.get('job');
     const expenseId = params.get('expense');
-    const openAddJob = params.get('openAddJob');
+    const addJobAsked = params.get('openAddJob');
     const openAddExpense = params.get('openAddExpense');
-    if (!jobId && !expenseId && !openAddJob && !openAddExpense) return;
+    if (!jobId && !expenseId && !addJobAsked && !openAddExpense) return;
 
     const onSchedule = Boolean(jobId) && /\/calendar\/?$/.test(window.location.pathname);
     if (jobId && onSchedule) setCalendarJob({ id: jobId, part: params.get('part') });
     else if (jobId) setScrollToJobId(jobId);
     if (expenseId) setScrollToExpenseId(expenseId);
     if (expenseId && params.get('receipt') === '1') setReceiptForExpenseId(expenseId);
-    if (openAddJob) setIsAddJobOpen(true);
-    if (openAddExpense) setAutoOpenAddExpense(true);
+    if (addJobAsked) openAddJob();
+    if (openAddExpense && !addingRefused()) setAutoOpenAddExpense(true);
     // Expenses are managed on the การเงิน page; jobs on the Jobs page.
     navigateTab(expenseId || openAddExpense ? 'incomeExpense' : onSchedule ? 'calendar' : 'jobs', true);
 
@@ -2860,6 +2893,7 @@ export default function App() {
   // Core functions
   /** Returns the new job's id so the Jobs list can light up the row just saved. `quiet`: typed on ตารางงาน, where it is already seen. */
   const handleAddJob = (newJob: Omit<Job, 'id'> & { id?: string }, quiet = false): string => {
+    if (addingRefused()) return '';
     const jobWithId: Job = {
       ...newJob,
       id: newJob.id ?? crypto.randomUUID(),
@@ -3056,6 +3090,7 @@ export default function App() {
   };
 
   const handleAddGoal = (newGoal: Omit<Goal, 'id'>) => {
+    if (addingRefused()) return;
     const goalWithId: Goal = {
       ...newGoal,
       id: crypto.randomUUID(),
@@ -3277,6 +3312,7 @@ export default function App() {
   };
 
   const handleAddExpense = (newExp: Omit<Expense, 'id'> & { id?: string }) => {
+    if (addingRefused()) return;
     const expWithId: Expense = {
       ...newExp,
       id: newExp.id || crypto.randomUUID()
@@ -3578,10 +3614,12 @@ export default function App() {
   const sheetFieldsChanged = <T extends object>(before: T, updated: Partial<T>, fields: (keyof T)[]) =>
     fields.some(field => field in updated && JSON.stringify(updated[field] ?? null) !== JSON.stringify(before[field] ?? null));
 
+  // A locked account's sheet still brings its changes; rows that would be new records wait, unseen, until it can add again.
   const handleSheetSync = (changes: SheetSyncChanges) => {
     if (sheetWriting() && !changes.asked) return;
     const at = new Date().toISOString();
-    const added = changes.add.map(job => ({ ...job, id: crypto.randomUUID(), lastActivityAt: at }) as Job);
+    const waiting = addLockedRef.current && changes.add.length > 0;
+    const added = (waiting ? [] : changes.add).map(job => ({ ...job, id: crypto.randomUUID(), lastActivityAt: at }) as Job);
     const updates = new Map(changes.update.map(update => [update.id, update.fields]));
     // Jobs taken from the template's example rows before go, like a delete.
     const removed = new Set(changes.remove);
@@ -3590,7 +3628,7 @@ export default function App() {
     if (added.length || updates.size || removed.size) {
       setJobs(prev => [...added, ...prev.filter(job => !removed.has(job.id)).map(job => { const fields = updates.get(job.id); return fields ? { ...job, ...fields } : job; })]);
     }
-    rememberSheetSeen(changes.fileId, 'jobs', changes.seen);
+    if (!waiting) rememberSheetSeen(changes.fileId, 'jobs', changes.seen);
     if (changes.gone > 0) toldSheetGone(changes.gone);
     // Changed in the app (in LINE, by เลขา, on another device) since the sheet last agreed: written over their rows.
     for (const { id, before } of changes.push ?? []) { const job = jobs.find(item => item.id === id); if (job) writeToSheet('job', job, job, before); }
@@ -3599,7 +3637,8 @@ export default function App() {
   // รายจ่ายจากชีต (ฟีเจอร์ทดลอง): the expenses page read the connected sheet; the same one state update, no toasts.
   const handleSheetExpenseSync = (changes: SheetExpenseChanges) => {
     if (sheetWriting() && !changes.asked) return;
-    const added = changes.add.map(expense => ({ ...expense, id: crypto.randomUUID() }) as Expense);
+    const waiting = addLockedRef.current && changes.add.length > 0;
+    const added = (waiting ? [] : changes.add).map(expense => ({ ...expense, id: crypto.randomUUID() }) as Expense);
     const updates = new Map(changes.update.map(update => [update.id, update.fields]));
     const removed = new Set(changes.remove);
     const email = sessionRef.current?.user?.email;
@@ -3607,7 +3646,7 @@ export default function App() {
     if (added.length || updates.size || removed.size) {
       setExpenses(prev => [...added, ...prev.filter(expense => !removed.has(expense.id)).map(expense => { const fields = updates.get(expense.id); return fields ? { ...expense, ...fields } : expense; })]);
     }
-    rememberSheetSeen(changes.fileId, 'expenses', changes.seen);
+    if (!waiting) rememberSheetSeen(changes.fileId, 'expenses', changes.seen);
     if (changes.gone > 0) toldSheetGone(changes.gone);
     for (const { id, before } of changes.push ?? []) { const expense = expenses.find(item => item.id === id); if (expense) writeToSheet('expense', expense, expense, before); }
   };
@@ -3634,7 +3673,7 @@ export default function App() {
     const now = new Date();
     const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     const key = `${account}|${month}|${items.map(item => `${item.id}:${item.amount}`).join(',')}`;
-    if (recurringTried.current.has(key)) return;
+    if (addLocked || recurringTried.current.has(key)) return;
     const { create, made } = recurringExpensesDue({ items, expenses, month, made: settings.recurringMade });
     const sameMade = JSON.stringify(made) === JSON.stringify(settings.recurringMade ?? null);
     recurringTried.current.add(key);
@@ -3645,7 +3684,7 @@ export default function App() {
       if (rows.length) setExpenses(prev => [...rows, ...prev]);
       setSettings(prev => ({ ...prev, recurringMade: made }));
     });
-  }, [accountLoaded, session?.user?.id, session?.isGuest, financeGroupId, settings.fixedExpenseItems, settings.recurringMade, expenses]);
+  }, [accountLoaded, session?.user?.id, session?.isGuest, financeGroupId, settings.fixedExpenseItems, settings.recurringMade, expenses, addLocked]);
 
   // Tries the save again after it failed; the import window waits on it the same way.
   const retryImportSave = (batchId: string) => new Promise<SaveOutcome>(resolve => {
@@ -3677,6 +3716,7 @@ export default function App() {
   useEffect(() => { importActionsChanged(); }, [jobs, expenses, statuses, jobTypes]);
 
   const handleImportData = async (jsonData: string) => {
+    if (addingRefused()) return;
     try {
       if (jsonData.length > 8 * 1024 * 1024) throw new Error(tr("ไฟล์มีขนาดใหญ่เกินไป"));
       const parsed = JSON.parse(jsonData);
@@ -3761,7 +3801,23 @@ export default function App() {
   if (kvParamRef.current === undefined) kvParamRef.current = new URLSearchParams(window.location.search).get('kv');
   // Since 2026-12-06 the weekly poster invites an account with no LINE connected to connect it, whatever its plan (owner:
   // "ชวนทุกคนเชื่อมไลน์ก่อน"); the Pro poster with its old price is gone (LineKvBanner.tsx). The names below are kept.
-  const proKvEligible = Boolean(session?.user?.id) && !session?.isGuest && !notifSettings.lineUserId && isPhaseOneFeatureAvailable('line', fullFeatureAccess) && !financeGroupId && cloudSyncStatus === 'synced'
+  // The week's notice that Krarok will cost something (owner, 2027-01-02), before the banners: once a day to an account that has
+  // neither paid nor Pro, and from a new account's second day.
+  const noticeFor = accountLoaded && webLicence === false && salesLock && !isPaidActive && !financeGroupId && session?.user?.id && !session.isGuest
+    && salesNoticeDue(session.user.id, session.user.created_at) ? session.user.id as string : null;
+  const noticeReady = Boolean(noticeFor) && activeTab !== 'plans' && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !isImportOpen && !isAddJobOpen
+    && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && !newYearCard && !popupOpen && !proKvOpen && !salesWindow;
+  useEffect(() => {
+    if (!noticeReady || !noticeFor) return;
+    const timer = window.setTimeout(() => {
+      if (document.visibilityState !== 'visible' || document.querySelector('[aria-modal="true"]')) return;
+      markSalesNotice(noticeFor); setSalesWindow('notice');
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [noticeReady, noticeFor, activeTab]);
+  const salesTurn = Boolean(noticeFor || salesWindow);
+  // LINE is in Pro (owner, 2027-01-02), so only an account that has it (a trial too) is invited to connect it.
+  const proKvEligible = Boolean(session?.user?.id) && hasPaidPlan && !salesTurn && !session?.isGuest && !notifSettings.lineUserId && isPhaseOneFeatureAvailable('line', fullFeatureAccess) && !financeGroupId && cloudSyncStatus === 'synced'
     && loadedFinanceOwner === financeOwner && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !isProPromoOpen && !isImportOpen && activeTab === 'dashboard'
     && !popupOpen && !newYearCard;
   useEffect(() => {
@@ -4237,6 +4293,7 @@ export default function App() {
               {cloudSyncStatus==='failed' && <button className="mt-4 rounded-xl bg-brand-green-acc px-4 py-2 font-bold" onClick={()=>void loadCloudData(session.user.email)}>{tr("ลองโหลดอีกครั้ง")}</button>}
             </div>
           ) : <div>
+              {activeTab === 'dashboard' && isPhone && !session.isGuest && <InstallStrip />}
               {activeTab === 'dashboard' && (
                 <DashboardTab
                   fullFeatureAccess={fullFeatureAccess}
@@ -4258,10 +4315,10 @@ export default function App() {
                   triggerConfirm={triggerConfirm}
                   onQuickRecord={(mode) => {
                     if (mode === 'income') {
-                      setIsAddJobOpen(true);
+                      openAddJob();
                       navigateTab('jobs');
                     } else {
-                      setAutoOpenAddExpense(true);
+                      if (!addingRefused()) setAutoOpenAddExpense(true);
                       navigateTab('incomeExpense');
                     }
                   }}
@@ -4304,7 +4361,7 @@ export default function App() {
                       onDropTemplate={id => setSettings(prev => ({ ...prev, workTemplates: (prev.workTemplates ?? []).filter(set => set.id !== id) }))}
                       isAddJobOpen={isAddJobOpen}
                       addJobDate={addJobDate}
-                      onOpenAddJob={() => { setAddJobDate(null); setIsAddJobOpen(true); }}
+                      onOpenAddJob={() => { setAddJobDate(null); openAddJob(); }}
                       onCloseAddJob={() => { setIsAddJobOpen(false); setAddJobDate(null); }}
                       statuses={statuses}
                       setStatuses={setStatuses}
@@ -4318,7 +4375,7 @@ export default function App() {
                       onScrollToJobHandled={() => setScrollToJobId(null)}
                       editJobId={editJobRequest}
                       onEditJobHandled={clearEditJobRequest}
-                      onOpenImport={() => setIsImportOpen(true)}
+                      onOpenImport={openImport}
                     />
               )}
 
@@ -4502,8 +4559,8 @@ export default function App() {
                   onViewJob={handleViewJob}
                   onEditJob={(id: string) => { setEditJobRequest(id); navigateTab('jobs'); }}
                   onDeleteJob={handleDeleteJob}
-                  onAddJob={() => { setAddJobDate(null); setIsAddJobOpen(true); navigateTab('jobs'); }}
-                  onAddJobOn={(date: string) => { setAddJobDate(date); setIsAddJobOpen(true); navigateTab('jobs'); }}
+                  onAddJob={() => { setAddJobDate(null); openAddJob(); navigateTab('jobs'); }}
+                  onAddJobOn={(date: string) => { setAddJobDate(date); openAddJob(); navigateTab('jobs'); }}
                   onCreateJob={job => handleAddJob(job, true)}
                   onChangeStages={updateWorkStages}
                   onOrderColumns={ids => setSettings(prev => { const next = reorderGroups(workStagesOf(prev), prev.stageOrder, ids); return { ...prev, workStages: next.stages, stageOrder: next.order }; })}
@@ -4536,8 +4593,6 @@ export default function App() {
               {activeTab === 'plans' && (
                 <PlansTab
                   phone={isPhone}
-                  fullFeatureAccess={fullFeatureAccess}
-                  isPro={isPro}
                   isGuestPreview={isGuestProPreview}
                   isPaidActive={isPaidActive}
                   isInFreeTrial={isInFreeTrial}
@@ -4547,14 +4602,10 @@ export default function App() {
                   onPromptPay={() => void handleUpgrade('promptpay')}
                   onStopAutoRenewal={() => void handleStopRenewal()}
                   onResumeAutoRenewal={() => void handleResumeRenewal()}
-                  onSubscribePeriod={(period, method) => void handleUpgrade(method, period)}
-                  onSubscribePlus={(method, period = 'month') => void handleUpgrade(method, period, undefined, false, 'plus')}
-                  plusOnSale={plusOnSale}
-                  freeMonthlyTokens={freeMonthlyTokens}
-                  billUsage={billUsage}
+                  licence={webLicence}
+                  onBuyLicence={method => void handleUpgrade(method, LICENCE_PERIOD, undefined, false, LICENCE_TIER)}
                   checkoutReady={checkoutReady}
                   billingBusy={billingBusy}
-                  freeDocumentsAvailable
                 />
               )}
 
@@ -4572,7 +4623,7 @@ export default function App() {
                     window.setTimeout(() => setBirthOpen(true), 400);
                   } : undefined}
                   onOpenOnboarding={!session?.isGuest && !financeGroupId ? () => setOnboardingEdit(true) : undefined}
-                  onOpenImport={() => setIsImportOpen(true)}
+                  onOpenImport={openImport}
                   recentImports={recentImports(jobs, expenses)}
                   onUndoImport={batchId => triggerConfirm(tr("ยกเลิกการนำเข้านี้"), tr("งานและรายจ่ายที่นำเข้าจากไฟล์นี้จะถูกนำออก และรายการที่ไฟล์นี้อัปเดตจะกลับเป็นค่าเดิม ข้อมูลอื่นไม่เปลี่ยน"), () => handleUndoImport(batchId))}
                   fullFeatureAccess={fullFeatureAccess}
@@ -4631,7 +4682,7 @@ export default function App() {
               if (tab === 'dashboard' || tab === 'finance') { setPhoneFinance(tab === 'finance'); navigateTab('dashboard'); return; }
               navigateTab(tab);
             }}
-            onAddJob={() => { setIsMobileMenuOpen(false); setIsAddJobOpen(true); navigateTab('jobs'); }}
+            onAddJob={() => { setIsMobileMenuOpen(false); openAddJob(); navigateTab('jobs'); }}
             // On the documents page the middle button issues a document (owner, 2026-11-03: "ปุ่มออกเอกสารใหม่อยู่ลึกไป
             // ... เอามาแทนปุ่มเพิ่มงานเวลาเข้าไปในฟีเจอร์เอกสาร").
             add={activeTab === 'invoice' && !isMobileMenuOpen ? { label: tr("ออกเอกสาร"), glyph: 'document', hint: newDocumentHint, onClick: () => { setNewDocumentHint(false); requestNewDocument(); } } : undefined}
@@ -4652,7 +4703,13 @@ export default function App() {
           <Suspense fallback={null}>
             <BroadcastPrompt key={session.user.id} accountId={session.user.id}
               ready={accountLoaded && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !isImportOpen
-                && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && !popupOpen && !newYearCard} />
+                && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && !popupOpen && !newYearCard && !salesTurn} />
+          </Suspense>
+        )}
+        {salesWindow && (
+          <Suspense fallback={null}>
+            <SalesWindow kind={salesWindow} onClose={() => setSalesWindow(null)}
+              onPlans={plan => { setSalesWindow(null); setIsAddJobOpen(false); navigateTab('plans'); window.setTimeout(() => document.querySelector(`[data-testid="${plan}-card"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' }), 400); }} />
           </Suspense>
         )}
         {newYearCard && session?.user?.id && !session.isGuest && (
@@ -4668,7 +4725,7 @@ export default function App() {
         {session && !session.isGuest && !financeGroupId && popupViewer && (
           <Suspense fallback={null}>
             <PopupBanners key={session.user.id} place="app" viewer={popupViewer} onOpenChange={setPopupOpen}
-              ready={accountLoaded && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !kvWaiting && !newYearCard && !isImportOpen
+              ready={accountLoaded && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !kvWaiting && !newYearCard && !salesTurn && !isImportOpen
                 && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && activeTab !== 'plans'}
               onNavigate={path => {
                 if (assistantWorkspaceSlug && safeAssistantPath(path, { accountId: session.user.id, workspaceSlug: assistantWorkspaceSlug, fullFeatureAccess }, true)) navigateAssistant(path);
@@ -4747,8 +4804,8 @@ export default function App() {
           onClose={() => { qrAttempt.current++; setQrPayment(null); setBillingBusy(false); }}
           onRetry={() => { void handleUpgrade('promptpay', qrPayment.period, undefined, false, qrPayment.tier); }} />}
         {preparingCard && !embeddedPayment && <PreparingCardModal tier={preparingCard.tier}
-          amount={preparingCard.tier === 'plus' ? (PLUS_PRICES[preparingCard.period] ?? PLUS_PRICES.month!).total : proPricing()[preparingCard.period].total}
-          months={preparingCard.tier === 'plus' ? (PLUS_PRICES[preparingCard.period] ?? PLUS_PRICES.month!).months : proPricing()[preparingCard.period].months}
+          amount={checkoutParts(preparingCard.tier, preparingCard.period).total}
+          months={checkoutParts(preparingCard.tier, preparingCard.period).months}
           onClose={() => { qrAttempt.current++; setPreparingCard(null); setBillingBusy(false); }}/>}
         {embeddedPayment?.customCard && <CardPaymentModal checkout={embeddedPayment} busy={billingBusy}
           onOptions={options => handleUpgrade('card', embeddedPayment.period, options, true, embeddedPayment.tier ?? 'pro')}

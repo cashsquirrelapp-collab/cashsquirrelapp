@@ -4,7 +4,9 @@
 // each plan gets comes from shared/plans.ts, so the comparison never says more than the plan gives.
 import React from 'react';
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { PLAN_LIMITS, spaceLabel, type PlanTier } from '../../../../../shared/plans';
+import { PLAN_LIMITS, spaceLabel } from '../../../../../shared/plans';
+import { SOLD_PLANS, type SoldPlan } from '../../../../../shared/planPitch';
+import { planExamples } from '../../billing/planExamples';
 import { PhoneScreen, Shot, shot } from '../v7/Frames';
 import { keep } from '../v7/keep';
 import { tr } from '../../../i18n/tr';
@@ -13,22 +15,14 @@ import { useMedia } from './useMedia';
 import { Ask, Big, Bot, Btn, CI, Head, KV, Me, Rule, Saved } from './lineParts';
 
 export type FeatureKey = 'board' | 'dress' | 'parts' | 'extra' | 'setup' | 'qr' | 'cats' | 'chat' | 'records' | 'slip' | 'docs' | 'sign' | 'brand' | 'remind' | 'chase' | 'monthly' | 'slipPro' | 'tax' | 'report' | 'import' | 'vault' | 'alarm';
-/** The examples in the order of each plan's lines in shared/planPitch.ts (paid plans' "ทุกอย่างใน … และ" has none), then
- * the landing's own extra lines (PlanCards.tsx EXTRA). */
-export const FEATURE_KEYS: Record<PlanTier, FeatureKey[]> = {
-  free: ['chat', 'records', 'slip', 'docs', 'alarm', 'sign'],
-  plus: ['brand', 'remind', 'chase', 'monthly', 'alarm'],
-  pro: ['slipPro', 'tax', 'report', 'import', 'vault', 'alarm'],
-};
-
+/** Which of them a plan's card opens, and in what order: features/billing/planExamples.ts. */
 type Value = string | boolean;
-type Feature = { title: string; about: string; row: string; values: Record<PlanTier, Value>; example: (tier?: PlanTier) => React.ReactNode };
+type Feature = { title: string; about: string; row: string; values: Record<SoldPlan, Value>; example: () => React.ReactNode };
 const L = PLAN_LIMITS;
-const TIERS: PlanTier[] = ['free', 'plus', 'pro'];
-const NAMES: Record<PlanTier, string> = { free: 'Free', plus: 'Plus', pro: 'Pro' };
+const NAMES: Record<SoldPlan, string> = { web: 'ซื้อขาด', pro: 'Pro' };
 const count = (value: number | null, unit: string): Value => (value === null ? 'ไม่จำกัด' : `${value} ${unit}`);
-const billRow = { row: 'บิลหรือสลิปที่เลขาอ่านให้', values: { free: count(L.free.billReadsPerMonth, 'ใบ/เดือน'), plus: count(L.plus.billReadsPerMonth, 'ใบ/เดือน'), pro: count(L.pro.billReadsPerMonth, 'ใบ/เดือน') } };
-const remindRow = { row: 'เตือนทุกเช้าใน LINE', values: { free: L.free.dailyReminders, plus: L.plus.dailyReminders, pro: L.pro.dailyReminders } };
+const billRow = { row: 'บิลหรือสลิปที่เลขาอ่านให้', values: { web: false as Value, pro: count(L.pro.billReadsPerMonth, 'ใบ/เดือน') } };
+const remindRow = { row: 'เตือนทุกเช้าใน LINE', values: { web: false as Value, pro: L.pro.dailyReminders as Value } };
 
 /* ---------- pieces drawn after the app ---------- */
 function AppWindow({ title, children }: { title: string; children: React.ReactNode }) {
@@ -55,21 +49,23 @@ function JobPart({ name, alt }: { name: 'job-parts' | 'job-extra'; alt: string }
   return <div className={`v7-crop is-${name}`}><img src={shot(wide ? name : `phone-${name}`)} alt={alt} loading="lazy" decoding="async" /></div>;
 }
 const inPhone = (name: string, alt: string) => () => <div className="v7-example"><PhoneScreen><Shot name={name} phone alt={tr(alt)} /></PhoneScreen></div>;
-const EVERY: Record<PlanTier, Value> = { free: true, plus: true, pro: true };
+const EVERY: Record<SoldPlan, Value> = { web: true, pro: true };
+/** เลขา and LINE are Pro's (shared/salesSystem.ts). */
+const PRO_ONLY: Record<SoldPlan, Value> = { web: false, pro: true };
 
 /* ---------- the reminder, as LINE really shows it ---------- */
 // Owner, 2026-12-13: "ทำ motion สำหรับฟังก์ชัน Pro หรือ Plus หรือฟรีของการแจ้งเตือน", then "ทำอันอื่นให้ดูด้วย แบบว่าตั้งเตือน
 // แบบไปประชุมงาน ไปนู่นนี่นั่น": three chats switched by the chips or in turn, a job's delivery, a meeting reminded 30 minutes
 // before, and an errand of one's own. Since 2026-12-16 they are the cards LINE really gets (the ticket, design B), made by
-// scripts/make-landing-line-samples.mts; Free's chat promises no payment-day reminder.
+// scripts/make-landing-line-samples.mts.
 type AlarmScene = 'job' | 'meeting' | 'errand';
 const ALARM_SCENES: { key: AlarmScene; label: string }[] = [{ key: 'job', label: 'ส่งงาน' }, { key: 'meeting', label: 'นัดประชุม' }, { key: 'errand', label: 'ธุระส่วนตัว' }];
-function alarmThread(scene: AlarmScene, tier: PlanTier): ChatThread {
+function alarmThread(scene: AlarmScene): ChatThread {
   if (scene === 'meeting') return 'alarmMeeting';
   if (scene === 'errand') return 'alarmErrand';
-  return L[tier].dailyReminders ? 'alarmJob' : 'alarmJobFree';
+  return 'alarmJob';
 }
-function AlarmExample({ tier }: { tier: PlanTier }) {
+function AlarmExample() {
   const [scene, setScene] = React.useState<AlarmScene>('job');
   const [picked, setPicked] = React.useState(false);
   // Each chat plays, rests a moment, then the next one starts, until a chip is pressed (never with reduced motion).
@@ -86,7 +82,7 @@ function AlarmExample({ tier }: { tier: PlanTier }) {
             onClick={() => { setPicked(true); setScene(item.key); }}>{tr(item.label)}</button>
         ))}
       </div>
-      <div className="fx6-phone"><LineChatWindow key={scene} thread={alarmThread(scene, tier)} /></div>
+      <div className="fx6-phone"><LineChatWindow key={scene} thread={alarmThread(scene)} /></div>
     </div>
   );
 }
@@ -95,7 +91,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   // Owner, 2026-12-22: "lead with job management". On every plan; phones and computers alike.
   board: {
     title: 'ตารางงาน 4 มุมมอง', about: 'บอร์ด ปฏิทิน ตาราง และไทม์ไลน์ของงานชุดเดียวกัน ตั้งชื่อขั้นตอนและเลือกสีเองได้ งานขยับก็เลื่อนการ์ดไปช่องถัดไป',
-    row: 'ตารางงานและนัดหมาย', values: { free: 'ไม่จำกัด', plus: 'ไม่จำกัด', pro: 'ไม่จำกัด' },
+    row: 'ตารางงานและนัดหมาย', values: { web: 'ไม่จำกัด', pro: 'ไม่จำกัด' },
     example: inPhone('phone-calendar', 'หน้าตารางงานแบบปฏิทินของแอปบนมือถือ'),
   },
   dress: {
@@ -112,11 +108,11 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   setup: {
     title: 'เลขาจัดบอร์ดให้ตรงกับงาน', about: 'ถ่ายงานแต่ง ตัดต่อคลิป รับออกแบบ หรือขายบ้าน บอกเลขาว่าทำงานอะไร เลขาตั้งขั้นตอนและงานย่อยให้',
-    row: 'ให้เลขาจัดบอร์ดใน LINE', values: EVERY, example: thread('board'),
+    row: 'ให้เลขาจัดบอร์ดใน LINE', values: PRO_ONLY, example: thread('board'),
   },
   qr: {
     title: 'QR พร้อมเพย์พร้อมยอดเงิน', about: 'พิมพ์ขอ QR ในแชต ได้ QR พร้อมเพย์ของคุณพร้อมยอดเงิน ส่งต่อให้ลูกค้าสแกนได้ทันที',
-    row: 'ขอ QR รับเงินใน LINE', values: EVERY, example: thread('qr'),
+    row: 'ขอ QR รับเงินใน LINE', values: PRO_ONLY, example: thread('qr'),
   },
   cats: {
     title: 'รู้ว่าเงินหมดไปกับอะไร', about: 'เทียบรายรับกับรายจ่ายย้อนหลัง 6 เดือน แต่ละหมวดเพิ่มหรือลดจากเดือนก่อนเท่าไร',
@@ -124,12 +120,12 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   chat: {
     title: 'เลขากระรอกใน LINE', about: 'พิมพ์เหมือนคุยกับเพื่อน เลขาแยกให้เองว่าเป็นรายรับหรือรายจ่าย หมวดไหน แล้วบันทึกให้ทันที ไม่ต้องเปิดแอปหรือกรอกตาราง',
-    row: 'คุยกับเลขาใน LINE', values: { free: true, plus: true, pro: true },
+    row: 'คุยกับเลขาใน LINE', values: PRO_ONLY,
     example: thread('chat'),
   },
   records: {
-    title: 'จดไม่จำกัด เชื่อม Google Sheets', about: 'ทุกรายการที่จดใน LINE หรือในแอปไปอยู่ในชีตของคุณเองด้วย แก้ในชีตก็กลับมาในแอป ใช้ต่อกับไฟล์เดิมได้',
-    row: 'จดงาน รายรับ รายจ่าย', values: { free: 'ไม่จำกัด', plus: 'ไม่จำกัด', pro: 'ไม่จำกัด' },
+    title: 'จดไม่จำกัด เชื่อม Google Sheets', about: 'ทุกรายการที่จดใน Krarok ไปอยู่ในชีตของคุณเองด้วย แก้ในชีตก็กลับมาในแอป ใช้ต่อกับไฟล์เดิมได้',
+    row: 'จดงาน รายรับ รายจ่าย', values: { web: 'ไม่จำกัด', pro: 'ไม่จำกัด' },
     example: () => (
       <div className="fx6-sheet">
         <div className="fx6-sheet-top"><span className="fx6-sheet-ic" /><b>{tr('บัญชีงาน 2569')}</b><span className="fx6-tag">{tr('ตัวอย่าง')}</span></div>
@@ -140,29 +136,29 @@ export const FEATURES: Record<FeatureKey, Feature> = {
             </div>
           ))}
         </div>
-        <p className="fx6-caption">{tr('แถวที่ 4 มาจากที่พิมพ์ใน LINE เมื่อกี้')}</p>
+        <p className="fx6-caption">{tr('แถวที่ 4 มาจากที่เพิ่งจดใน Krarok')}</p>
       </div>
     ),
   },
   slip: { title: 'ส่งบิลหรือสลิปให้เลขาอ่าน', about: 'ถ่ายรูปบิลหรือส่งสลิปโอนเงินเข้ามา เลขาอ่านยอด วันที่ ธนาคาร และหมวดให้ แล้วแนบรูปไว้กับรายการ', ...billRow, example: thread('slip') },
   docs: {
     title: 'ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ', about: 'พิมพ์บอกเลขาใน LINE หรือกรอกในแอป ได้เอกสารแบบฟอร์มมาตรฐาน คำนวณ VAT และหัก ณ ที่จ่ายให้ ส่งลูกค้าเป็นไฟล์ PDF หรือลิงก์ก็ได้',
-    row: 'ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ', values: { free: count(L.free.documentsPerMonth, 'ฉบับ/เดือน'), plus: 'ไม่จำกัด', pro: 'ไม่จำกัด' }, example: docExample(DocsExample),
+    row: 'ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ', values: { web: 'ไม่จำกัด', pro: 'ไม่จำกัด' }, example: docExample(DocsExample),
   },
   sign: {
     title: 'ส่งลิงก์ให้ลูกค้าเซ็นยืนยัน', about: 'ส่งลิงก์ใบเสนอราคาให้ลูกค้า ลูกค้าเปิดได้ทันทีโดยไม่ต้องสมัครหรือโหลดแอป พิมพ์ชื่อ เซ็นบนจอ แล้วกดยืนยัน ลายเซ็นขึ้นบนใบเสนอราคา และคุณเห็นในแอปทันที ใช้แทนการพิมพ์ออกมาเซ็นแล้วสแกนกลับ',
-    row: 'ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา', values: { free: true, plus: true, pro: true }, example: docExample(SignExample),
+    row: 'ลิงก์ให้ลูกค้าเซ็นยืนยันใบเสนอราคา', values: { web: true, pro: true }, example: docExample(SignExample),
   },
   brand: {
     title: 'เอกสารใส่โลโก้และสีแบรนด์', about: 'อัปโหลดโลโก้และเลือกสีครั้งเดียว ทุกใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ออกมาเป็นแบรนด์ของคุณ ดูเป็นมืออาชีพเวลาส่งลูกค้า',
-    row: 'โลโก้และสีแบรนด์บนเอกสาร', values: { free: L.free.brandDocuments, plus: L.plus.brandDocuments, pro: L.pro.brandDocuments },
+    row: 'โลโก้และสีแบรนด์บนเอกสาร', values: { web: L.plus.brandDocuments, pro: L.pro.brandDocuments },
     example: docExample(BrandExample),
   },
   // Owner, 2026-12-11: Free 5 a month, Plus 20, Pro no limit; the words say what is due now, never the clock.
   alarm: {
     title: 'ตั้งเตือนใน LINE ตามเวลาที่เลือก', about: 'บอกเลขาใน LINE ว่าให้เตือนวันไหน กี่โมง เรื่องอะไร ไม่ใช่แค่งานลูกค้า นัดประชุม ไปธนาคาร หรือธุระส่วนตัวก็ตั้งได้ ถึงเวลาเลขาทักให้เอง ส่วนงานที่ต้องส่ง กดส่งแล้วปุ่มเดียว บันทึกให้ทันที',
-    row: 'ตั้งเตือนใน LINE ตามเวลาที่เลือก', values: { free: count(L.free.timedRemindersPerMonth, 'ครั้ง/เดือน'), plus: count(L.plus.timedRemindersPerMonth, 'ครั้ง/เดือน'), pro: count(L.pro.timedRemindersPerMonth, 'ครั้ง/เดือน') },
-    example: tier => <AlarmExample tier={tier ?? 'free'} />,
+    row: 'ตั้งเตือนใน LINE ตามเวลาที่เลือก', values: { web: false, pro: count(L.pro.timedRemindersPerMonth, 'ครั้ง/เดือน') },
+    example: () => <AlarmExample />,
   },
   remind: { title: 'เตือนทุกเช้า 8 โมง', about: 'วันไหนต้องส่งงาน วันไหนเงินควรเข้า เลขาทักใน LINE ให้เอง เงินเข้าแล้วกดปุ่มเดียว บันทึกรายรับให้ทันที', ...remindRow, example: thread('follow') },
   chase: {
@@ -170,19 +166,19 @@ export const FEATURES: Record<FeatureKey, Feature> = {
     ...remindRow, row: 'ข้อความตามเงินลูกค้า',
     example: thread('chase'),
   },
-  monthly: { title: 'สรุปเงินทุกเดือน', about: 'ทุกต้นเดือน เลขาส่งสรุปรายรับ รายจ่าย และกำไรของเดือนที่ผ่านมาให้ใน LINE รู้ทันทีว่าเดือนนี้เหลือเท่าไร', row: 'สรุปเงินทุกเดือน', values: { free: L.free.proReminders, plus: L.plus.proReminders, pro: L.pro.proReminders }, example: scene('month') },
+  monthly: { title: 'สรุปเงินทุกเดือน', about: 'ทุกต้นเดือน เลขาส่งสรุปรายรับ รายจ่าย และกำไรของเดือนที่ผ่านมาให้ใน LINE รู้ทันทีว่าเดือนนี้เหลือเท่าไร', row: 'สรุปเงินทุกเดือน', values: { web: false, pro: L.pro.proReminders }, example: scene('month') },
   slipPro: {
     title: 'บิลและสลิปไม่จำกัด', about: 'เดือนที่งานเยอะ ส่งรูปมาทีละหลายใบได้ไม่ต้องนับ เลขาอ่านทุกใบ แยกบันทึกเป็นรายการ และแนบรูปไว้กับแต่ละรายการให้', ...billRow,
     example: thread('note'),
   },
   tax: {
     title: 'ผู้ช่วยภาษี', about: 'ถึงช่วงยื่นภาษี เลขาสรุปรายรับทั้งปีและภาษีที่ถูกหักไว้มาให้ใน LINE บอกวันสุดท้ายที่ยื่นได้ พิมพ์ถามประมาณภาษีได้ แล้วกดไปยื่นออนไลน์ต่อได้เลย',
-    row: 'ผู้ช่วยภาษี', values: { free: L.free.taxPage, plus: L.plus.taxPage, pro: L.pro.taxPage },
+    row: 'ผู้ช่วยภาษี', values: { web: L.plus.taxPage, pro: L.pro.taxPage },
     example: thread('tax'),
   },
   report: {
     title: 'รายงานกำไร', about: 'ดูกำไรเป็นรายเดือน 3 เดือน หรือทั้งปี เห็นว่าเดือนไหนดี เดือนไหนจ่ายเยอะ และงานไหนทำเงินที่สุด',
-    row: 'รายงานแบบเลือกช่วงเวลา', values: { free: 'ดูได้แค่ทั้งหมด', plus: 'ดูได้แค่ทั้งหมด', pro: true },
+    row: 'รายงานแบบเลือกช่วงเวลา', values: { web: 'ดูได้แค่ทั้งหมด', pro: true },
     example: () => {
       const bars = [18, 26, 22, 31, 28, 35, 24, 38, 33, 41, 36, 45];
       return (
@@ -200,7 +196,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   import: {
     title: 'ย้ายบัญชีเก่าจาก Excel', about: 'ส่งไฟล์ Excel หรือชีตเดิมให้เลขา เลขาดูว่าคอลัมน์ไหนคืออะไร ตรวจรายการซ้ำ แล้วย้ายเข้าแอปให้ทั้งไฟล์',
-    row: 'ย้ายไฟล์ Excel เข้าแอป', values: { free: `${L.free.excelImportsPerMonth} ไฟล์/เดือน`, plus: `${L.plus.excelImportsPerMonth} ไฟล์/เดือน`, pro: `${L.pro.excelImportsPerMonth} ไฟล์/เดือน` },
+    row: 'ย้ายไฟล์ Excel เข้าแอป', values: { web: false, pro: `${L.pro.excelImportsPerMonth} ไฟล์/เดือน` },
     example: () => (
       <AppWindow title={tr('แชตเลขากระรอก')}>
         <div className="fx6-file"><span className="fx6-xls">XLS</span><div><b>{tr("บัญชีเก่า-2568.xlsx")}</b><small>{tr('218 แถว')}</small></div></div>
@@ -212,7 +208,7 @@ export const FEATURES: Record<FeatureKey, Feature> = {
   },
   vault: {
     title: 'คลังเก็บเอกสาร', about: 'เก็บใบเสร็จ สัญญา และหนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ) ไว้ที่เดียว ค้นเจอเร็วตอนยื่นภาษีหรือตอนนักบัญชีขอ',
-    row: 'พื้นที่คลังเอกสาร', values: { free: spaceLabel(L.free.vaultBytes), plus: spaceLabel(L.plus.vaultBytes), pro: spaceLabel(L.pro.vaultBytes) },
+    row: 'พื้นที่คลังเอกสาร', values: { web: spaceLabel(L.plus.vaultBytes), pro: spaceLabel(L.pro.vaultBytes) },
     example: () => (
       <AppWindow title={tr('คลังเอกสาร')}>
         <div className="fx6-usage"><div><span>{tr('ใช้ไป 1.2 GB')}</span><span>{tr('จาก {0}', spaceLabel(L.pro.vaultBytes))}</span></div><i><b style={{ width: '24%' }} /></i></div>
@@ -226,14 +222,14 @@ export const FEATURES: Record<FeatureKey, Feature> = {
 
 
 /** The window that opens from a plan line: what it does, which plans have it, and the example; arrows walk the plan's lines. */
-export function FeaturePeek({ tier, keys: given, index, onMove, onClose, ctaHref, ctaLabel, ctaExternal, onCta }: {
+export function FeaturePeek({ plan, keys: given, index, onMove, onClose, ctaHref, ctaLabel, ctaExternal, onCta }: {
   /** The plan whose lines are walked; without it, `keys` (the landing's feature grid) and no plan marked. */
-  tier?: PlanTier; keys?: FeatureKey[]; index: number; onMove: (index: number) => void; onClose: () => void;
+  plan?: SoldPlan; keys?: FeatureKey[]; index: number; onMove: (index: number) => void; onClose: () => void;
   /** The landing links to LINE or sign-in; the app plans page passes onCta (back to the plan's buttons) or no button at all. */
   ctaHref?: string; ctaLabel?: string; ctaExternal?: boolean; onCta?: () => void;
 }) {
-  const keys = given ?? FEATURE_KEYS[tier ?? 'free'];
-  const look = tier ?? 'free';
+  const keys = given ?? planExamples(plan ?? 'web');
+  const look = plan ?? 'web';
   const feature = FEATURES[keys[index]];
   const closeRef = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
@@ -253,16 +249,16 @@ export function FeaturePeek({ tier, keys: given, index, onMove, onClose, ctaHref
       <div className={`fx6-panel is-${look}`} role="dialog" aria-modal="true" aria-labelledby="fx6-title" onClick={event => event.stopPropagation()}>
         <button ref={closeRef} type="button" className="fx6-close" onClick={onClose} aria-label={tr('ปิด')}><X size={20} /></button>
         <div className="fx6-info">
-          <span className={`fx6-plan is-${look}`}>{tier ? NAMES[tier] : tr('ฟีเจอร์')} · {index + 1}/{keys.length}</span>
+          <span className={`fx6-plan is-${look}`}>{plan ? tr(NAMES[plan]) : tr('ฟีเจอร์')} · {index + 1}/{keys.length}</span>
           <h3 id="fx6-title">{tr(feature.title)}</h3>
           <p>{keep(tr(feature.about))}</p>
           <div className="fx6-compare" role="table" aria-label={tr('เทียบแต่ละแพ็กเกจ')}>
             <div className="fx6-compare-label" role="row"><span role="columnheader">{tr(feature.row)}</span></div>
-            {TIERS.map(each => {
+            {SOLD_PLANS.map(each => {
               const value = feature.values[each];
               return (
-                <div key={each} role="row" className={`fx6-compare-row${each === tier ? ' is-here' : ''}${value === false ? ' is-no' : ''}`}>
-                  <span role="cell">{NAMES[each]}</span>
+                <div key={each} role="row" className={`fx6-compare-row${each === plan ? ' is-here' : ''}${value === false ? ' is-no' : ''}`}>
+                  <span role="cell">{tr(NAMES[each])}</span>
                   <b role="cell">{value === true ? <><Check size={15} strokeWidth={3} aria-hidden="true" />{tr('มี')}</> : value === false ? <><X size={15} strokeWidth={3} aria-hidden="true" />{tr('ไม่มี')}</> : tr(value)}</b>
                 </div>
               );
@@ -276,7 +272,7 @@ export function FeaturePeek({ tier, keys: given, index, onMove, onClose, ctaHref
               : ctaHref && <a className="fx6-go" href={ctaHref} {...(ctaExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{ctaLabel}</a>)}
           </div>
         </div>
-        <div className="fx6-stage" key={keys[index]}>{feature.example(tier)}</div>
+        <div className="fx6-stage" key={keys[index]}>{feature.example()}</div>
       </div>
     </div>
   );

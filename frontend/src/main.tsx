@@ -7,6 +7,8 @@ import { watchVisibleHeight } from './app/visibleHeight';
 import { keepSignupSource } from './services/signupSource';
 import { landingFirst, sessionOpen } from './app/landingFirst';
 import { start } from './app/boot';
+// Listens for the browser's install prompt from the first moment (services/install.ts).
+import './services/install';
 
 // Since 2026-12-09 (owner: "เอาเลย แก้ความเร็วหน้าแรก") the app is its own download: this file does the start-up work
 // below, decides whether this visit opens on the landing (app/landingFirst.ts) and draws the page (app/boot.tsx).

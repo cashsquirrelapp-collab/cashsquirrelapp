@@ -407,12 +407,12 @@
 .pf-tier { --t-bg: #F3F1EE; --t-ink: #1C1917; --t-soft: #57534E; --t-mark: #E65F2B; --t-btn: #E65F2B; --t-btn-ink: #FFFFFF; --t-chip: #FFFFFF;
   overflow: hidden; padding: 24px 22px 22px; border: 0; border-radius: 30px; background: var(--t-bg); color: var(--t-ink); box-shadow: none; }
 .dark .pf-tier { --t-bg: #26221F; --t-ink: #FAFAF9; --t-soft: #C9C4BF; --t-chip: #332D29; }
-.pf-tier[data-tier="plus"] { --t-bg: #FFE3D1; --t-ink: #1C1917; --t-soft: #7A4A33; --t-mark: #E65F2B; --t-chip: rgba(255, 255, 255, 0.7); }
-.dark .pf-tier[data-tier="plus"] { --t-bg: #3A2418; --t-ink: #FFFFFF; --t-soft: #F2CDB8; --t-mark: #FF9A6B; --t-chip: rgba(255, 255, 255, 0.08); }
+.pf-tier[data-tier="web"] { --t-bg: #FFE3D1; --t-ink: #1C1917; --t-soft: #7A4A33; --t-mark: #E65F2B; --t-chip: rgba(255, 255, 255, 0.7); }
+.dark .pf-tier[data-tier="web"] { --t-bg: #3A2418; --t-ink: #FFFFFF; --t-soft: #F2CDB8; --t-mark: #FF9A6B; --t-chip: rgba(255, 255, 255, 0.08); }
 .pf-tier.is-pro, .dark .pf-tier.is-pro { --t-bg: #2A1A14; --t-ink: #FFFFFF; --t-soft: #E7D5CB; --t-mark: #FFD166; --t-btn: #E65F2B; --t-btn-ink: #FFFFFF; --t-chip: rgba(255, 255, 255, 0.1); border: 0; box-shadow: none; }
 .pf-tier-char { position: absolute; top: 12px; right: 10px; width: 116px; height: auto; transform: rotate(6deg); transform-origin: 50% 80%; pointer-events: none;
   animation: pf-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both, pf-float 4.5s ease-in-out 0.6s infinite; }
-.pf-tier-char.is-plus { animation-delay: 0.1s, 0.7s; }
+.pf-tier-char.is-web { animation-delay: 0.1s, 0.7s; }
 .pf-tier-char.is-pro { animation-delay: 0.2s, 0.8s; }
 .pf-tier:hover .pf-tier-char { animation: pf-wiggle 0.6s ease-in-out; }
 @keyframes pf-pop { 0% { opacity: 0; transform: rotate(-10deg) scale(0.5); } 100% { opacity: 1; transform: rotate(6deg) scale(1); } }
@@ -434,7 +434,6 @@
 .pf-tier-list li { padding: 9px 0; font-size: 14px; color: var(--t-ink); }
 .pf-tier-list li + li { border-top: 1px solid color-mix(in srgb, var(--t-ink) 10%, transparent); }
 .pf-tier-list li svg { color: var(--t-mark); }
-.pf-tier[data-tier="free"] .pf-tier-list li svg { color: #E65F2B; }
 .pf-tier-list li.is-lead { color: var(--t-ink); }
 .pf-tier .pf-status { background: var(--t-chip); color: var(--t-soft); }
 .pf-tier .pf-other-plan { color: var(--t-soft); }
@@ -467,10 +466,8 @@
 .pf-tier-list li { align-items: center; gap: 12px; }
 .pf-tier-icon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: color-mix(in srgb, var(--t-mark) 22%, transparent); color: var(--t-mark); }
 .pf-tier-icon svg { margin: 0 !important; color: inherit !important; }
-.pf-tier[data-tier="free"] .pf-tier-icon { background: #FCE9DD; color: #C24A16; }
-.dark .pf-tier[data-tier="free"] .pf-tier-icon { background: rgba(230, 95, 43, 0.18); color: #FF9A6B; }
-.pf-tier[data-tier="plus"] .pf-tier-icon { background: #FFD9C2; color: #C24A16; }
-.dark .pf-tier[data-tier="plus"] .pf-tier-icon { background: rgba(255, 154, 107, 0.2); color: #FF9A6B; }
+.pf-tier[data-tier="web"] .pf-tier-icon { background: #FFD9C2; color: #C24A16; }
+.dark .pf-tier[data-tier="web"] .pf-tier-icon { background: rgba(255, 154, 107, 0.2); color: #FF9A6B; }
 
 /* This month's bills on the plan in use (2026-12-04). */
 .pf-usage { margin: 10px 0 12px; padding: 8px 12px; border-radius: 12px; background: var(--pf-cream, #FBF7F2); color: var(--pf-ink-soft, #6B6560); font-size: 13.5px; font-weight: 600; line-height: 1.5; text-align: center; }
@@ -490,36 +487,28 @@
 /* The hero: the plan's gradient, name and price on the left, เลขากระรอก on the right. */
 .pf-pcard-hero { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 168px; overflow: hidden; padding: 14px 16px 12px; border-radius: 24px; }
 .pf-pcard-hero > * { position: relative; z-index: 1; }
-.pf-pcard[data-tier="free"] .pf-pcard-hero { background: linear-gradient(150deg, #FFF8F2 0%, #FFE9DB 55%, #FBD3BC 100%); }
-.dark .pf-pcard[data-tier="free"] .pf-pcard-hero { background: linear-gradient(150deg, #3A2D27 0%, #2C221E 100%); }
-.pf-pcard[data-tier="plus"] .pf-pcard-hero { background: linear-gradient(150deg, #FFA466 0%, #F2692C 48%, #C2441A 100%); }
+.pf-pcard[data-tier="web"] .pf-pcard-hero { background: linear-gradient(150deg, #FFA466 0%, #F2692C 48%, #C2441A 100%); }
 .pf-pcard.is-pro .pf-pcard-hero { background: linear-gradient(150deg, #4A2416 0%, #7A3217 50%, #C9561F 100%); box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.22); }
 .pf-pcard-glow { position: absolute !important; z-index: 0 !important; right: -60px; top: -70px; width: 240px; height: 240px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(closest-side, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0)); }
 .pf-pcard.is-pro .pf-pcard-glow { background: radial-gradient(closest-side, rgba(255, 199, 92, 0.6), rgba(255, 199, 92, 0)); }
-.pf-pcard[data-tier="free"] .pf-pcard-glow { background: radial-gradient(closest-side, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0)); }
 .pf-pcard-head { display: flex; flex-direction: column; align-items: flex-start; max-width: 62%; }
 .pf-pcard-char { position: absolute !important; right: -12px; bottom: -12px; width: 138px; height: auto; pointer-events: none; filter: drop-shadow(0 12px 18px rgba(40, 14, 4, 0.35)); }
 .pf-pcard-hero:has(.pf-pcard-count) .pf-pcard-char { bottom: 40px; width: 124px; }
 .pf-pcard-ribbon { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.55; }
 .pf-pcard-ribbon.is-pro { background: linear-gradient(90deg, #FFE7A3, #FFC24D); color: #3A1E10; }
-.pf-pcard-ribbon.is-plus { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
-.pf-pcard-ribbon.is-free { background: #FFFFFF; color: #C24A16; }
-.dark .pf-pcard-ribbon.is-free { background: rgba(255, 255, 255, 0.1); color: #FF9A6B; }
+.pf-pcard-ribbon.is-web { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
 .pf-pcard-name { margin: 4px 0 0; color: #1C1917; font-size: 28px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
-.dark .pf-pcard[data-tier="free"] .pf-pcard-name { color: #FFFFFF; }
-.pf-pcard[data-tier="plus"] .pf-pcard-name { color: #FFFFFF; }
+.pf-pcard[data-tier="web"] .pf-pcard-name { color: #FFFFFF; }
 .pf-pcard.is-pro .pf-pcard-name { background: linear-gradient(90deg, #FFF1C9 0%, #FFC24D 60%, #FFE7A3 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .pf-pcard-for { margin: 0; color: #7A4A33; font-size: 13px; font-weight: 500; line-height: 1.5; }
-.dark .pf-pcard[data-tier="free"] .pf-pcard-for { color: #E7C9B8; }
-.pf-pcard[data-tier="plus"] .pf-pcard-for, .pf-pcard.is-pro .pf-pcard-for { color: rgba(255, 255, 255, 0.86); }
+.pf-pcard[data-tier="web"] .pf-pcard-for, .pf-pcard.is-pro .pf-pcard-for { color: rgba(255, 255, 255, 0.86); }
 .pf-pcard-pricebox { margin-top: 6px; }
 .pf-pcard-price { display: flex; align-items: baseline; gap: 0 6px; margin: 0; white-space: nowrap; }
 .pf-pcard-figure { font-family: 'IBM Plex Sans', var(--font-sans); color: #1C1917; font-size: 34px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
-.dark .pf-pcard[data-tier="free"] .pf-pcard-figure { color: #FFFFFF; }
-.pf-pcard[data-tier="plus"] .pf-pcard-figure, .pf-pcard.is-pro .pf-pcard-figure { color: #FFFFFF; }
+.pf-pcard[data-tier="web"] .pf-pcard-figure, .pf-pcard.is-pro .pf-pcard-figure { color: #FFFFFF; }
 .pf-pcard .plan-per { color: #7A4A33; font-size: 14px; }
-.pf-pcard[data-tier="plus"] .plan-per, .pf-pcard.is-pro .plan-per { color: rgba(255, 255, 255, 0.8); }
+.pf-pcard[data-tier="web"] .plan-per, .pf-pcard.is-pro .plan-per { color: rgba(255, 255, 255, 0.8); }
 .pf-pcard-deal { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0 0; }
 .pf-pcard .plan-was { color: rgba(255, 255, 255, 0.7); font-size: 14px; }
 .pf-pcard-save { padding: 1px 9px; border-radius: 999px; background: rgba(255, 209, 102, 0.22); color: #FFE7A3; font-size: 12px; font-weight: 600; line-height: 1.6; box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.4); }
@@ -546,7 +535,7 @@
 .pf-pcard.is-pro .pf-pcard-tick { background: rgba(255, 209, 102, 0.16); color: #FFD166; }
 .pf-pcard .pf-actions { gap: 8px; margin-top: 0; padding: 12px 6px 0; }
 .pf-pcard .pf-actions button { min-height: 46px; padding-top: 10px; padding-bottom: 10px; }
-.pf-pcard.is-pro .pf-actions > button:first-child, .pf-pcard[data-tier="plus"] .pf-actions > button:first-child { background: linear-gradient(135deg, #FF8A4C 0%, #E65F2B 55%, #C9461A 100%); }
+.pf-pcard.is-pro .pf-actions > button:first-child, .pf-pcard[data-tier="web"] .pf-actions > button:first-child { background: linear-gradient(135deg, #FF8A4C 0%, #E65F2B 55%, #C9461A 100%); }
 .pf-pcard .pf-tier-now { display: grid; place-items: center; min-height: 48px; border-radius: 16px; background: var(--t-chip); }
 .pf-pcard-more { display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; min-height: 40px; margin-top: 0; border: 0; background: none; color: var(--t-soft); font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.5; cursor: pointer; }
 .pf-pcard.is-pro .pf-pcard-more { color: #FFD166; }
@@ -597,19 +586,16 @@
 .pf-tiers .pf-tier.is-pro { background: linear-gradient(180deg, #24140E 0%, #170D09 100%); box-shadow: 0 28px 56px -22px rgba(194, 82, 30, 0.65), inset 0 0 0 1px rgba(255, 209, 102, 0.34); }
 .pf-tier-hero { position: relative; isolation: isolate; min-height: 196px; overflow: hidden; padding: 18px 18px 16px; border-radius: 24px; }
 .pf-tier-hero > :not(.pf-tier-glow):not(.pf-tier-char) { position: relative; z-index: 1; }
-.pf-tier[data-tier="free"] .pf-tier-hero { background: linear-gradient(150deg, #FFF8F2 0%, #FFE9DB 55%, #FBD3BC 100%); }
-.dark .pf-tier[data-tier="free"] .pf-tier-hero { background: linear-gradient(150deg, #3A2D27 0%, #2C221E 100%); }
-.pf-tier[data-tier="plus"] .pf-tier-hero { background: linear-gradient(150deg, #FFA466 0%, #F2692C 48%, #C2441A 100%); }
+.pf-tier[data-tier="web"] .pf-tier-hero { background: linear-gradient(150deg, #FFA466 0%, #F2692C 48%, #C2441A 100%); }
 .pf-tier.is-pro .pf-tier-hero { background: linear-gradient(150deg, #4A2416 0%, #7A3217 50%, #C9561F 100%); box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.22); }
 .pf-tier-glow { position: absolute; z-index: 0; right: -70px; top: -80px; width: 260px; height: 260px; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0)); }
 .pf-tier.is-pro .pf-tier-glow { background: radial-gradient(closest-side, rgba(255, 199, 92, 0.6), rgba(255, 199, 92, 0)); }
-.pf-tier[data-tier="free"] .pf-tier-glow { background: radial-gradient(closest-side, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0)); }
 .pf-tiers .pf-tier-hero .pf-tier-char { z-index: 1; filter: drop-shadow(0 12px 18px rgba(40, 14, 4, 0.35)); }
-.pf-tiers .pf-tier[data-tier="plus"] .pf-tier-for, .pf-tiers .pf-tier.is-pro .pf-tier-for { color: rgba(255, 255, 255, 0.88); }
-.pf-tiers .pf-tier[data-tier="plus"] .pf-tier-name, .pf-tiers .pf-tier[data-tier="plus"] .pf-tier-figure,
+.pf-tiers .pf-tier[data-tier="web"] .pf-tier-for, .pf-tiers .pf-tier.is-pro .pf-tier-for { color: rgba(255, 255, 255, 0.88); }
+.pf-tiers .pf-tier[data-tier="web"] .pf-tier-name, .pf-tiers .pf-tier[data-tier="web"] .pf-tier-figure,
 .pf-tiers .pf-tier.is-pro .pf-tier-figure { color: #FFFFFF; }
 .pf-tiers .pf-tier.is-pro .pf-tier-name { background: linear-gradient(90deg, #FFF1C9 0%, #FFC24D 60%, #FFE7A3 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.pf-tiers .pf-tier[data-tier="plus"] .plan-per, .pf-tiers .pf-tier.is-pro .plan-per, .pf-tiers .pf-tier.is-pro .plan-was { color: rgba(255, 255, 255, 0.8); }
+.pf-tiers .pf-tier[data-tier="web"] .plan-per, .pf-tiers .pf-tier.is-pro .plan-per, .pf-tiers .pf-tier.is-pro .plan-was { color: rgba(255, 255, 255, 0.8); }
 .pf-tiers .pf-tier-badge { background: linear-gradient(90deg, #FFE7A3, #FFC24D); color: #3A1E10; }
 .pf-tiers .pf-tier.is-pro .pf-save { background: rgba(255, 209, 102, 0.22); color: #FFE7A3; box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.4); }
 .pf-tiers .pf-tier.is-pro .pf-count { background: rgba(20, 8, 4, 0.38); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.18); }
@@ -623,7 +609,7 @@
 .pf-tiers .pf-tier li.is-lead .pf-tier-icon { background: linear-gradient(150deg, #FF8A4C, #E65F2B); color: #FFFFFF; }
 .pf-tiers .pf-tier.is-pro li.is-lead .pf-tier-icon { background: linear-gradient(150deg, #FFE7A3, #FFC24D); color: #3A1E10; }
 .pf-tiers .pf-tier .pf-actions { padding: 18px 6px 0; }
-.pf-tiers .pf-tier.is-pro .pf-actions > button:first-child, .pf-tiers .pf-tier[data-tier="plus"] .pf-actions > button:first-child { background: linear-gradient(135deg, #FF8A4C 0%, #E65F2B 55%, #C9461A 100%); }
+.pf-tiers .pf-tier.is-pro .pf-actions > button:first-child, .pf-tiers .pf-tier[data-tier="web"] .pf-actions > button:first-child { background: linear-gradient(135deg, #FF8A4C 0%, #E65F2B 55%, #C9461A 100%); }
 .pf-tiers .pf-tier .pf-usage, .pf-tiers .pf-tier .pf-status { margin-left: 6px; margin-right: 6px; }
 .pf-tiers .pf-tier .pf-tier-now { background: #FBF1EA; color: #7A4A33; }
 .dark .pf-tiers .pf-tier .pf-tier-now { background: rgba(255, 255, 255, 0.06); color: #E7C9B8; }
@@ -662,11 +648,7 @@
 .pf-tiers .pf-tier-hero .pf-tier-name { order: 1; }
 .pf-tiers .pf-tier-hero .pf-tier-for { order: 2; position: relative; z-index: 1; max-width: 60%; margin: 0; }
 .pf-tiers .pf-tier-hero .pf-tier-pricebox { order: 3; }
-.pf-tiers .pf-tier-badge.is-plus { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
-.pf-tiers .pf-tier-badge.is-free { background: #FFFFFF; color: #C24A16; }
-.dark .pf-tiers .pf-tier-badge.is-free { background: rgba(255, 255, 255, 0.1); color: #FF9A6B; }
-.pf-tiers .pf-tier[data-tier="free"] .pf-tier-for { color: #7A4A33; }
-.dark .pf-tiers .pf-tier[data-tier="free"] .pf-tier-for { color: #E7C9B8; }
+.pf-tiers .pf-tier-badge.is-web { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
 .pf-tiers .pf-tier-hero .pf-tier-pricebox > .pf-tier-deal { max-width: none; }
 .pf-tier-deal .pf-save { white-space: normal; border-radius: 12px; }
 .pf-deal-part { white-space: nowrap; }

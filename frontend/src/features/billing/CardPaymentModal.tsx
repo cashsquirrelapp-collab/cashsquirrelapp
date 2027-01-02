@@ -4,19 +4,20 @@ import type { StripeCheckoutLoadActionsSuccess, StripePaymentElement, StripeChec
 import { CreditCard, LockKeyhole } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { CARD_SAVE_DISCLOSURE, renewalConsentLabel, type CardOptions } from '../../../../shared/cardConsent';
-import { PRO_MONTH_PROMO_NEXT_DAY, PRO_MONTH_RENEWAL_STEP, proMonthPromoRunning, proPricePartsForCharge } from '../../../../shared/proPricing';
+import { PRO_MONTH_PROMO_NEXT_DAY, PRO_MONTH_RENEWAL_STEP, proMonthPromoRunning } from '../../../../shared/proPricing';
 import { promoDay } from './promoNotice';
 import type { EmbeddedPayment } from './EmbeddedPaymentModal';
-import { PLAN_NAMES, type PaidTier } from '../../../../shared/plans';
+import { checkoutPartsForCharge, isLicence, type CheckoutTier } from '../../../../shared/checkoutPrice';
+import { checkoutLength, checkoutName, checkoutPriceLabel, webOnlyNote } from './checkoutLabels';
 
 import { tr } from '../../i18n/tr';
 import { confirmationDetail } from './confirmationDetail';
 /** Show the selected package immediately while the server validates/prepares it. */
-export function PreparingCardModal({ amount, months, tier = 'pro', onClose }: { amount: number; months: number; tier?: PaidTier; onClose: () => void }) {
+export function PreparingCardModal({ amount, months, tier = 'pro', onClose }: { amount: number; months: number; tier?: CheckoutTier; onClose: () => void }) {
   return <Modal open realMoney onClose={onClose} label={tr("ชำระด้วยบัตร")} width={520}>
     <div className="p-6 pt-9 font-sans sm:p-7 sm:pt-10">
-      <CardHeader duration={months === 12 ? tr("1 ปี") : tr("{0} เดือน", months)} tier={tier} />
-      <AmountSummary amount={amount.toLocaleString('th-TH')} parts={proPricePartsForCharge(months, amount, tier)} />
+      <CardHeader duration={checkoutLength(tier, months)} tier={tier} />
+      <AmountSummary amount={amount.toLocaleString('th-TH')} parts={checkoutPartsForCharge(tier, months, amount)} priceLabel={checkoutPriceLabel(tier)} />
       <p role="status" className="mt-6 text-[13px] text-brand-muted">{tr("กำลังเตรียมช่องกรอกบัตร…")}</p>
       <div aria-hidden="true" className="mt-3 h-28 animate-pulse rounded-2xl bg-brand-faint motion-reduce:animate-none"/>
       <SecureNote />
@@ -26,18 +27,18 @@ export function PreparingCardModal({ amount, months, tier = 'pro', onClose }: { 
 
 // One type scale for the whole dialog (owner, 2026-10-21: the text looked untidy and oddly bold):
 // a 18px title, 13px body and labels, 12px notes, and weight only on the amount and the button.
-function CardHeader({ duration, tier = 'pro' }: { duration: string; tier?: PaidTier }) {
+function CardHeader({ duration, tier = 'pro' }: { duration: string; tier?: CheckoutTier }) {
   return <div className="flex items-center gap-3.5">
     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#FFF1E8] text-[#C24A16] dark:bg-[#E65F2B]/15 dark:text-[#FFA473]"><CreditCard size={21} strokeWidth={1.8}/></span>
     <div className="min-w-0"><h2 className="text-[18px] font-semibold leading-snug text-brand-text dark:text-white">{tr("ชำระด้วยบัตร")}</h2>
-      <p className="mt-0.5 text-[13px] text-brand-muted">{tr("Krarok · {0} {1}", PLAN_NAMES[tier], duration)}</p></div>
+      <p className="mt-0.5 text-[13px] text-brand-muted">{tr("Krarok · {0} {1}", checkoutName(tier), duration)}</p></div>
   </div>;
 }
 // What the amount is made of (owner, 2026-10-25): the membership and the payment fee, shown before paying.
-function AmountSummary({ amount, note, parts }: { amount: string; note?: React.ReactNode; parts?: { price: number; fee: number } }) {
+function AmountSummary({ amount, note, parts, priceLabel }: { amount: string; note?: React.ReactNode; parts?: { price: number; fee: number }; priceLabel: string }) {
   return <div className="mt-5 rounded-2xl border border-brand-border bg-brand-faint/60 px-4 py-3.5 dark:bg-white/[0.04]">
     {parts && <div className="mb-2.5 space-y-1 border-b border-brand-border pb-2.5 text-[13px] leading-relaxed dark:border-white/10" data-testid="card-fee-breakdown">
-      <div className="flex justify-between gap-3"><span className="text-brand-muted">{tr("ค่าสมาชิก")}</span><span className="tabular-nums text-brand-text dark:text-white">{tr("฿{0}", parts.price.toLocaleString('th-TH'))}</span></div>
+      <div className="flex justify-between gap-3"><span className="text-brand-muted">{priceLabel}</span><span className="tabular-nums text-brand-text dark:text-white">{tr("฿{0}", parts.price.toLocaleString('th-TH'))}</span></div>
       <div className="flex justify-between gap-3"><span className="text-brand-muted">{tr("ค่าธรรมเนียมชำระเงิน")}</span><span className="tabular-nums text-brand-text dark:text-white">{tr("฿{0}", parts.fee.toLocaleString('th-TH'))}</span></div>
     </div>}
     <div className="flex items-baseline justify-between gap-3">
@@ -68,8 +69,11 @@ export function CardPaymentModal({ checkout, busy, onOptions, onClose, onComplet
   // 2026-10-21). The session is prepared as a renewal from the start, and the checkbox is the explicit
   // consent that unlocks payment, unticked by default. Ticking it no longer swaps the Stripe session,
   // so nothing typed in the card fields is lost.
-  const autoRenew = true;
-  const [consented, setConsented] = React.useState(false);
+  // ซื้อขาด is paid once (owner, 2027-01-02): nothing renews, so there is nothing to consent to and no card to keep.
+  const tier: CheckoutTier = checkout.tier ?? 'pro';
+  const once = isLicence(tier);
+  const autoRenew = !once;
+  const [consented, setConsented] = React.useState(once);
   const [syncing, setSyncing] = React.useState(false);
   const [syncError, setSyncError] = React.useState('');
   const [retry, setRetry] = React.useState(0);
@@ -88,7 +92,7 @@ export function CardPaymentModal({ checkout, busy, onOptions, onClose, onComplet
     // an older response can never reset the customer's latest selection.
     const timer = window.setTimeout(() => {
       syncLock.current = true; setSyncing(true);
-      void optionsCallback.current({ autoRenew, saveCard: true }).then(ok => {
+      void optionsCallback.current({ autoRenew, saveCard: !once }).then(ok => {
         if (!mounted.current) return;
         needsReconcile.current = ok !== true;
         if (!ok) setSyncError(tr("ยังเตรียมรายการไม่สำเร็จ ตัวเลือกของคุณยังอยู่ กรุณาลองอีกครั้ง"));
@@ -104,8 +108,7 @@ export function CardPaymentModal({ checkout, busy, onOptions, onClose, onComplet
     return () => window.clearTimeout(timer);
   }, [autoRenew, checkout.autoRenew, checkout.clientSecret, busy, syncing, syncError, retry, completed]);
   const amount = (checkout.amount / 100).toLocaleString('th-TH');
-  const duration = checkout.months === 12 ? tr("1 ปี") : tr("{0} เดือน", checkout.months);
-  const tier: PaidTier = checkout.tier ?? 'pro';
+  const duration = checkoutLength(tier, checkout.months);
   React.useEffect(() => {
     let canceled = false;
     let payment: StripePaymentElement | undefined;
@@ -201,7 +204,7 @@ export function CardPaymentModal({ checkout, busy, onOptions, onClose, onComplet
   const nextRenewal = new Date(Date.now() + 7 * 3600_000); nextRenewal.setUTCMonth(nextRenewal.getUTCMonth() + 1);
   const stepUp = tier === 'pro' && checkout.months === 1 && proMonthPromoRunning() && checkout.amount === PRO_MONTH_RENEWAL_STEP.fromTotal * 100;
   const regular = PRO_MONTH_RENEWAL_STEP.total.toLocaleString('en-US');
-  const nextRound = checkout.months === 12 ? tr("รอบถัดไป ฿{0} ทุกปี · ปิดการต่ออายุได้", amount)
+  const nextRound = once ? tr("จ่ายครั้งเดียว ไม่มีการตัดเงินรอบถัดไป") : checkout.months === 12 ? tr("รอบถัดไป ฿{0} ทุกปี · ปิดการต่ออายุได้", amount)
     : stepUp && nextRenewal.toISOString().slice(0, 10) >= PRO_MONTH_PROMO_NEXT_DAY ? tr("รอบถัดไป ฿{0} ทุกเดือน · ปิดการต่ออายุได้", regular)
     : stepUp ? tr("รอบถัดไป ฿{0} · ตั้งแต่ {1} ฿{2} ทุกเดือน · ปิดการต่ออายุได้", amount, promoDay(PRO_MONTH_PROMO_NEXT_DAY), regular)
     : checkout.months === 1 ? tr("รอบถัดไป ฿{0} ทุกเดือน · ปิดการต่ออายุได้", amount)
@@ -209,18 +212,19 @@ export function CardPaymentModal({ checkout, busy, onOptions, onClose, onComplet
   return <Modal open realMoney onClose={paying ? () => {} : onClose} label={tr("ชำระด้วยบัตร")} width={520}>
     <div className="overflow-y-auto p-6 pt-9 font-sans sm:p-7 sm:pt-10">
       <CardHeader duration={duration} tier={tier} />
-      <AmountSummary amount={amount} note={completed ? undefined : nextRound} parts={proPricePartsForCharge(checkout.months, checkout.amount / 100, tier)} />
-      {completed ? <p role="status" className="py-8 text-center text-[14px] text-brand-text dark:text-white">{tr("กำลังยืนยันยอดชำระ สิทธิ์ {0} จะเปิดให้อัตโนมัติ", PLAN_NAMES[tier])}</p> : <>
+      <AmountSummary amount={amount} note={completed ? undefined : nextRound} parts={checkoutPartsForCharge(tier, checkout.months, checkout.amount / 100)} priceLabel={checkoutPriceLabel(tier)} />
+      {once && !completed && <p className="mt-3 text-[13px] leading-relaxed text-brand-text dark:text-white" data-testid="web-only-note">{webOnlyNote()}</p>}
+      {completed ? <p role="status" className="py-8 text-center text-[14px] text-brand-text dark:text-white">{tr("กำลังยืนยันยอดชำระ สิทธิ์ {0} จะเปิดให้อัตโนมัติ", checkoutName(tier))}</p> : <>
         <div className="mt-6" />
         {!ready && !error && <p role="status" className="mb-3 text-[13px] text-brand-muted">{tr("กำลังเตรียมช่องกรอกบัตร…")}</p>}
         <div ref={mount} data-testid="custom-card-fields" inert={optionsPending || !!syncError || paying} className={optionsPending ? 'opacity-40' : ''}/>
-        <fieldset disabled={paying} className="mt-5 disabled:opacity-50">
+        {!once && <fieldset disabled={paying} className="mt-5 disabled:opacity-50">
           <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 text-[13px] leading-relaxed text-brand-text transition-colors dark:text-white ${consented ? 'border-[#F3B08C] bg-[#FFF8F3] dark:border-[#E65F2B]/50 dark:bg-[#E65F2B]/10' : 'border-brand-border hover:bg-brand-faint/60'}`}>
             <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#E65F2B]" checked={consented}
               onChange={e => setConsented(e.target.checked)}/>
-            <span>{renewalConsentLabel(checkout.period, Date.now(), tier)}</span>
+            <span>{isLicence(tier) || checkout.period === 'once' ? null : renewalConsentLabel(checkout.period, Date.now(), tier)}</span>
           </label>
-        </fieldset>
+        </fieldset>}
         {!consented && !optionsPending && !syncError && <p className="mt-2 text-[12px] text-brand-muted">{tr("ติ๊กยินยอมการต่ออายุก่อน จึงจะกดชำระได้")}</p>}
         {optionsPending && !syncError && <p role="status" className="mt-2 text-[12px] text-brand-muted">{tr("กำลังเตรียมรายการตามตัวเลือกของคุณ…")}</p>}
         {syncError && <div className="mt-3 text-[13px]"><p role="alert" className="text-red-500">{syncError}</p>

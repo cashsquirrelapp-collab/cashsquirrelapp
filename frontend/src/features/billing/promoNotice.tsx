@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { PRO_MONTH_REGULAR_FROM, PRO_MONTH_PROMO_LAST_DAY, PRO_MONTH_PROMO_NEXT_DAY, PRO_REGULAR_MONTHLY, formatBaht, proMonthPromoRunning } from '../../../../shared/proPricing';
+import { licenceOnSale, LOCK_FROM } from '../../../../shared/salesSystem';
 import { tr, trc } from '../../i18n/tr';
 import { dateLocale } from '../../utils';
 
@@ -12,9 +13,10 @@ export function monthPromoNotice(now = new Date()): [string, string] | null {
   return [tr('ราคาพิเศษถึง {0}', promoDay(PRO_MONTH_PROMO_LAST_DAY)), tr('ตั้งแต่ {0} รายเดือน {1}', promoDay(PRO_MONTH_PROMO_NEXT_DAY), formatBaht(PRO_REGULAR_MONTHLY))];
 }
 
-/** Read the fixed promotion deadline every time; background tabs and reloads cannot reset it. */
-export function monthPromoCountdown(now = Date.now()) {
-  const totalSeconds = Math.max(0, Math.ceil((PRO_MONTH_REGULAR_FROM - now) / 1000));
+/** Read the fixed deadline every time; background tabs and reloads cannot reset it. */
+export const monthPromoCountdown = (now = Date.now()) => countdownTo(PRO_MONTH_REGULAR_FROM, now);
+export function countdownTo(deadline: number, now = Date.now()) {
+  const totalSeconds = Math.max(0, Math.ceil((deadline - now) / 1000));
   return {
     totalSeconds,
     days: Math.floor(totalSeconds / 86400),
@@ -24,32 +26,43 @@ export function monthPromoCountdown(now = Date.now()) {
   };
 }
 
-function subscribeToPromoClock(onChange: () => void) {
-  const tick = () => {
-    onChange();
-    if (!proMonthPromoRunning()) window.clearInterval(interval);
+/** One ticking clock per deadline: the seconds left, and nothing to do once it has passed. */
+function clockTo(deadline: number) {
+  const running = () => Date.now() < deadline;
+  const subscribe = (onChange: () => void) => {
+    const tick = () => {
+      onChange();
+      if (!running()) window.clearInterval(interval);
+    };
+    const interval = running() ? window.setInterval(tick, 1000) : undefined;
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('pageshow', tick);
+    window.addEventListener('focus', tick);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('pageshow', tick);
+      window.removeEventListener('focus', tick);
+    };
   };
-  const interval = proMonthPromoRunning() ? window.setInterval(tick, 1000) : undefined;
-  document.addEventListener('visibilitychange', tick);
-  window.addEventListener('pageshow', tick);
-  window.addEventListener('focus', tick);
-  return () => {
-    window.clearInterval(interval);
-    document.removeEventListener('visibilitychange', tick);
-    window.removeEventListener('pageshow', tick);
-    window.removeEventListener('focus', tick);
-  };
+  return { subscribe, secondsLeft: () => countdownTo(deadline).totalSeconds };
 }
+const monthClock = clockTo(PRO_MONTH_REGULAR_FROM);
+const licenceClock = clockTo(LOCK_FROM);
 
 /** Only the expiry boundary re-renders the surrounding prices; the digits update separately. */
 export function useMonthPromoRunning() {
-  return useSyncExternalStore(subscribeToPromoClock, proMonthPromoRunning, proMonthPromoRunning);
+  return useSyncExternalStore(monthClock.subscribe, proMonthPromoRunning, proMonthPromoRunning);
 }
-const secondsLeft = () => monthPromoCountdown().totalSeconds;
+const licenceSale = () => licenceOnSale();
+/** Whether ซื้อขาด still costs its first-week price; turns false by itself when the week ends (shared/salesSystem.ts). */
+export function useLicenceSale() {
+  return useSyncExternalStore(licenceClock.subscribe, licenceSale, licenceSale);
+}
 
 /** The date and countdown share the exact boundary used by checkout pricing. */
 export function MonthPromoNotice({ className, testId }: { className: string; testId?: string }) {
-  const remaining = useSyncExternalStore(subscribeToPromoClock, secondsLeft, secondsLeft);
+  const remaining = useSyncExternalStore(monthClock.subscribe, monthClock.secondsLeft, monthClock.secondsLeft);
   const parts = monthPromoNotice();
   if (!remaining || !parts) return null;
   const { days, hours, minutes, seconds } = monthPromoCountdown(PRO_MONTH_REGULAR_FROM - remaining * 1000);
@@ -73,15 +86,15 @@ export function MonthPromoNotice({ className, testId }: { className: string; tes
   </p>;
 }
 
-/** The computer and iPad plans page's countdown (owner, 2026-10-29, design F): one small row in the price card, the seconds
- *  ticking in orange. Same clock and boundary as MonthPromoNotice, so it ends exactly when checkout prices change. */
-export function PromoCountdownChips({ className = '' }: { className?: string }) {
-  const remaining = useSyncExternalStore(subscribeToPromoClock, secondsLeft, secondsLeft);
-  if (!remaining || !proMonthPromoRunning()) return null;
-  const { days, hours, minutes, seconds } = monthPromoCountdown(PRO_MONTH_REGULAR_FROM - remaining * 1000);
+/** How long ซื้อขาด keeps its first-week price (owner, 2027-01-02: "ขีดค่าเลข 99 แล้วก็นับ 1 อาทิตย์ ... เป็นเคาน์ดาวน์"): one small row,
+ *  the seconds ticking in orange, on the plans page and in the week's notice. Same boundary as checkout's price. */
+export function LicenceCountdown({ className = '', label = tr('ราคานี้หมดใน') }: { className?: string; label?: string }) {
+  const remaining = useSyncExternalStore(licenceClock.subscribe, licenceClock.secondsLeft, licenceClock.secondsLeft);
+  if (!remaining) return null;
+  const { days, hours, minutes, seconds } = countdownTo(LOCK_FROM, LOCK_FROM - remaining * 1000);
   const pad = (value: number) => String(value).padStart(2, '0');
   return <div className={`pf-count ${className}`}>
-    <span className="pf-count-label"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M10 2h4" /></svg>{tr('ดีลพิเศษหมดใน')}</span>
+    <span className="pf-count-label"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M10 2h4" /></svg>{label}</span>
     <span role="timer" aria-live="off" aria-label={tr('เวลาที่เหลือ {0} วัน {1} ชั่วโมง {2} นาที {3} วินาที', days, hours, minutes, seconds)}
       data-testid="promo-countdown" data-seconds-left={remaining} className="pf-count-digits">
       <span aria-hidden="true" className="pf-count-chip"><b data-testid="promo-countdown-days">{pad(days)}</b><small>{trc('countdown', 'วัน')}</small></span>
