@@ -8,12 +8,27 @@ import { FullPageLoader } from '../components/ui/FullPageLoader';
 import { LandingPopups } from '../features/popups/LandingPopups';
 import { useDelayedLoader } from '../hooks/useDelayedLoader';
 import { hideSplash } from './splash';
+import { addToHomeScreen, useInstallGuide } from '../services/install';
 
 // Draws the page: the landing or the app (app/landingFirst.ts decides which first). Part of main.tsx's own file.
 
 // The app is its own download; the landing does not wait for it.
 export const loadApp = () => import('./App.tsx');
 const App = lazy(loadApp);
+const InstallGuide = lazy(() => import('../features/install/InstallGuide').then(module => ({ default: module.InstallGuide })));
+
+/** The add-to-home-screen guide, over the landing or the app. ?install=1 (the link out of LINE or TikTok) opens it by itself. */
+function InstallHelp() {
+  const open = useInstallGuide();
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('install') !== '1') return;
+    params.delete('install'); params.delete('openExternalBrowser');
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${params.size ? `?${params}` : ''}${window.location.hash}`);
+    void addToHomeScreen();
+  }, []);
+  return open ? <Suspense fallback={null}><InstallGuide /></Suspense> : null;
+}
 
 
 type Start = { onLanding: boolean; session: Promise<boolean> | null };
@@ -56,6 +71,7 @@ export function start({ onLanding, session }: Start): void {
     <StrictMode>
       <ErrorBoundary><LanguageProvider initial={onLanding ? 'th' : undefined}>
         <Root onLanding={onLanding} session={session} />
+        <InstallHelp />
       </LanguageProvider></ErrorBoundary>
     </StrictMode>,
   );
