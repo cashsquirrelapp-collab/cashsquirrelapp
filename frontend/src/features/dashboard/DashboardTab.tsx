@@ -69,7 +69,7 @@ interface DashboardTabProps {
   monthPicker?: React.ReactNode;
   onOpenTools?: () => void;
   /** Phones: หน้าแรก (banners and the menu grid) instead of the figures; the figures are the การเงิน tab. */
-  phoneStart?: Pick<MobileStartProps, 'banners' | 'tiles' | 'onFinance' | 'onReport'>;
+  phoneStart?: Pick<MobileStartProps, 'install' | 'banners' | 'tiles' | 'onFinance' | 'onReport'>;
   /** Phones: the plan whose member card การเงิน shows. */
   plan?: 'free' | 'plus' | 'pro';
   /** Phones' การเงิน: the money pages as หน้าแรก's round discs (App builds them with the menu's own rules). */

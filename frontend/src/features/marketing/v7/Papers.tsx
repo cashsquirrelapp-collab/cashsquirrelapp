@@ -73,7 +73,7 @@ export function Papers() {
           </div>
         </div>
       </div>
-      <small className="v7-scene-plan v8-docs-plan">{tr('แพ็กเกจ Free ออกเอกสารได้ {0} ฉบับต่อเดือน', PLAN_LIMITS.free.documentsPerMonth ?? 0)}</small>
+      <small className="v7-scene-plan v8-docs-plan">{tr('ออกเอกสารได้ไม่จำกัด ทั้งแบบซื้อขาดและ Pro')}</small>
     </section>
   );
 }

@@ -31,6 +31,8 @@ export type StartTile = {
 };
 
 export interface MobileStartProps {
+  /** Under the menu: the row that adds Krarok to the home screen (features/install/InstallStrip.tsx). */
+  install?: React.ReactNode;
   banners: StartBanner[];
   tiles: StartTile[];
   /** รับเงินจริง of the month on show, already formatted. */
@@ -64,6 +66,7 @@ export function MobileStart(props: MobileStartProps) {
         <StartMenu tiles={props.tiles} label={tr("เมนู")} className="is-on-hero" />
       </section>
 
+      {props.install}
       <button type="button" className="ksm-start-money" onClick={props.onFinance}>
         <span className="ksm-start-money-icon" aria-hidden="true">
           {/* A banknote coming in, filled like the menu's glyphs (owner, 2026-12-06: the thin coins icon looked weak). */}

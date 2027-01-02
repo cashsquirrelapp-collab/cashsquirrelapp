@@ -13,9 +13,9 @@ import { rememberLineContinue } from '../features/assistant/lineContinue';
 import { notePage } from '../features/assistant/greeting';
 import { CARD_CONSENT_VERSION, type CardOptions } from '../../../shared/cardConsent';
 import { leftBehindSubscription } from '../../../shared/leftBehindSubscription';
-import type { ProPeriod } from '../../../shared/proPricing';
+import { formatBaht, type ProPeriod } from '../../../shared/proPricing';
 import { checkoutParts, checkoutPartsForCharge, type CheckoutPeriod, type CheckoutTier } from '../../../shared/checkoutPrice';
-import { LICENCE_PERIOD, LICENCE_TIER, LOCKED_CODE, salesAccess } from '../../../shared/salesSystem';
+import { LICENCE_PERIOD, LICENCE_TIER, LICENCE_PRICES, LOCKED_CODE, SALES_NOTICE_FROM, salesAccess } from '../../../shared/salesSystem';
 import type { SalesWindowKind } from '../features/billing/SalesWindow';
 import { markSalesNotice, salesNoticeDue } from '../features/billing/salesNotice';
 import { InstallStrip } from '../features/install/InstallStrip';
@@ -557,7 +557,7 @@ const markRecentlyDeleted = (storageKey: string, id: string) => {
 // Phones: tool pages that draw their own terracotta header (it holds their summary box), and the
 // names the header shows where the sidebar's label is not the one the phone menu uses.
 const PHONE_OWN_HEADER: string[] = ['incomeExpense', 'receivables', 'split', 'wht50', 'settings', 'adminDashboard', 'invoice', 'vault'];
-const PHONE_PAGE_TITLES: Partial<Record<string, string>> = { plans: T("แพ็กเกจ Pro"), receivables: T("เงินรอรับ") };
+const PHONE_PAGE_TITLES: Partial<Record<string, string>> = { plans: T("แพ็กเกจ"), receivables: T("เงินรอรับ") };
 
 // ทำต่อในแอป from LINE keeps its conversation id on this tab before the address changes (assistant/lineContinue.ts).
 if (typeof window !== 'undefined') rememberLineContinue();
@@ -815,12 +815,12 @@ export default function App() {
           <span className="grid h-[30px] w-[30px] place-items-center overflow-hidden rounded-[8px] bg-[#FFF1E8] dark:bg-[#E65F2B]/15" aria-hidden="true"><Mascot mood="happy" animated={false} size={30} viewBox="12 8 76 76" /></span>
         ) })),
         lineAvailable
-          ? { key: 'line', title: tr("เชื่อมต่อ LINE"), description: tr("ผู้ช่วยการเงินผ่าน LINE"), icon: 'chat', mark: <LineLogo size={30} />, search: "line ไลน์ ผู้ช่วย ai", value: !lineOpen ? tr("ต้องใช้ Plus") : lineLinked ? tr("เชื่อมต่อแล้ว") : tr("ยังไม่เชื่อมต่อ"), onOpen: openSettings('line') }
+          ? { key: 'line', title: tr("เชื่อมต่อ LINE"), description: tr("ผู้ช่วยการเงินผ่าน LINE"), icon: 'chat', mark: <LineLogo size={30} />, search: "line ไลน์ ผู้ช่วย ai", value: !lineOpen ? tr("อยู่ใน Pro") : lineLinked ? tr("เชื่อมต่อแล้ว") : tr("ยังไม่เชื่อมต่อ"), onOpen: openSettings('line') }
           : { ...soon('line', tr("เชื่อมต่อ LINE"), tr("ผู้ช่วยการเงินผ่าน LINE"), 'chat', "line ไลน์ ผู้ช่วย ai"), mark: <LineLogo size={30} /> },
         // Reminders are Pro too (owner, 2026-10-21): the monthly summary, credit-term and 50 ทวิ jobs only
         // send to Pro accounts, the trial and admin grants, so they sit with the package and LINE.
         notificationsAvailable && has('settings')
-          ? { key: 'notif', title: tr("การแจ้งเตือน"), description: fullFeatureAccess ? tr("สรุปรายเดือน เตือนครบกำหนดรับเงิน และใบ 50 ทวิ") : tr("สรุปรายเดือน และเตือนครบกำหนดรับเงิน"), icon: 'bell', search: "แจ้งเตือน เตือน สรุป เครดิตเทอม", value: hasPro ? undefined : tr("ต้องใช้ Plus"), onOpen: openSettings('notif') }
+          ? { key: 'notif', title: tr("การแจ้งเตือน"), description: fullFeatureAccess ? tr("สรุปรายเดือน เตือนครบกำหนดรับเงิน และใบ 50 ทวิ") : tr("สรุปรายเดือน และเตือนครบกำหนดรับเงิน"), icon: 'bell', search: "แจ้งเตือน เตือน สรุป เครดิตเทอม", onOpen: openSettings('notif') }
           : hasOldNotifications && has('settings')
             ? { key: 'notif', title: tr("จัดการการแจ้งเตือนเดิม"), description: tr("ปิดการแจ้งเตือนหรือช่องทางที่เคยเปิดไว้"), icon: 'bell', search: "แจ้งเตือน เตือน", onOpen: openSettings('notif') }
             : soon('notif', tr("การแจ้งเตือน"), fullFeatureAccess ? tr("สรุปรายเดือน เตือนครบกำหนดรับเงิน และใบ 50 ทวิ") : tr("สรุปรายเดือน และเตือนครบกำหนดรับเงิน"), 'bell', "แจ้งเตือน เตือน"),
@@ -828,7 +828,7 @@ export default function App() {
       account: [
         // The vault, with the plan's space beside it (owner, 2026-12-03: counted in GB, not files).
         ...tool('vault', tr("คลังเอกสาร"), tr("ใบ 50 ทวิ สลิป บิล และใบเสร็จ ในคลังเอกสาร"), 'folder', 'คลังเอกสาร ไฟล์ สลิป บิล ใบเสร็จ 50 ทวิ พื้นที่', undefined, 'vault-pro')
-          .map(item => ({ ...item, value: spaceLabel(PLAN_LIMITS[planTier].vaultBytes) })),
+          .map(item => ({ ...item, value: spaceLabel(PLAN_LIMITS[limitTier].vaultBytes) })),
         // The package (owner, 2026-12-04: no longer the LINE section's heading): its status or price, and the plan's space.
         ...tool('plans', hasPro ? tr("สถานะแพ็กเกจ") : tr("ดูราคาและอัปเกรด"), hasPro ? tr("สถานะ การต่ออายุ และการชำระเงิน") : tr("ราคาและสิ่งที่ได้เมื่อเป็น Pro"), 'shield', "Pro สมัคร อัปเกรด ชำระเงิน แพ็กเกจ ราคา").map(item => ({ ...item, value: plan })),
         ...(has('settings') ? [{ key: 'profile', title: tr("โปรไฟล์"), description: tr("ชื่อ รูป และข้อมูลบัญชี"), icon: 'users' as const, search: "ชื่อ รูปโปรไฟล์ อีเมล", onOpen: openSettings('profile') }] : []),
@@ -1608,9 +1608,12 @@ export default function App() {
     : isPaidActive ? (subscription!.plan === 'admin_grant' ? 'pro' : paidTierOfPlan(subscription!.plan)) : 'free';
   const isPro = planTier === 'pro';
   const isPlus = planTier === 'plus';
+  /** Whose limits the website uses: ซื้อขาด without a plan has Plus's (services/licence.ts limitTierForUser). */
+  const limitTier: PlanTier = planTier === 'free' && webLicence === true ? 'plus' : planTier;
   // Who may add records (owner, 2027-01-02): read again at the moment the lock starts, which the sale's clock renders.
-  useLicenceSale();
-  const addLocked = Boolean(session) && !session?.isGuest && !salesAccess({ tier: planTier, licence: webLicence !== false, lock: salesLock }).add;
+  const licenceSale = useLicenceSale();
+  const access = salesAccess({ tier: planTier, licence: webLicence !== false, lock: salesLock });
+  const addLocked = Boolean(session) && !session?.isGuest && !access.add;
   const addLockedRef = useRef(addLocked);
   addLockedRef.current = addLocked;
   const addingRefused = () => { if (!addLockedRef.current) return false; setSalesWindow('locked'); return true; };
@@ -1623,13 +1626,14 @@ export default function App() {
   useEffect(() => { setAssistantOutfit(planTier === 'free' ? null : planTier); }, [planTier]);
   // The bookkeeping workbook made from here is headed บัญชีของ <ชื่อ> and has the plan's tax tabs (labs/workbookOwner.ts).
   const ownerName = session && !session.isGuest ? nameOf(session.user?.user_metadata) : undefined;
-  useEffect(() => { setWorkbookOwner({ name: ownerName, tier: planTier }); }, [ownerName, planTier]);
+  useEffect(() => { setWorkbookOwner({ name: ownerName, tier: limitTier }); }, [ownerName, limitTier]);
   // Phones: every page's summary card is the member card of the plan, as on การเงิน (owner, 2026-12-06; mobile.css reads it).
   useEffect(() => { document.documentElement.dataset.plan = planTier; return () => { delete document.documentElement.dataset.plan; }; }, [planTier]);
   useEffect(() => () => setAssistantOutfit(null), []);
-  /** LINE and เลขา are open to every account while the free monthly allowance is on (owner, 2026-11-15). */
-  // LINE and เลขา are open to every account (owner, 2026-12-03: "ต้องให้เขาใช้เหมือนเดิม").
-  const lineOpen = true;
+  /** LINE and เลขา are Pro's from 11 Jan 2570 (owner, 2027-01-02: shared/salesSystem.ts); until then every account has them. */
+  const lineOpen = access.assistant;
+  /** A reminder without LINE is a web notification, which no month's count holds back. */
+  const reminderTier: PlanTier = lineOpen ? planTier : 'pro';
   const paidBadge = isPlus ? 'PLUS' : 'PRO';
   // The plans menu asks free and trial accounts to upgrade; paying members see the plan's name (owner, 2026-10-28).
   const navLabelKey = (item: { key: string; labelKey: string }) => (item.key === 'plans' && isPaidActive ? 'nav.plansMember' : item.labelKey);
@@ -2820,6 +2824,10 @@ export default function App() {
     // The pictures are drawn in Thai: in English the same entries show as worded cards.
     const season = (n: 1 | 2 | 3) => language === 'th' ? { phone: `/banners/ruedutun-v2-${n}.jpg`, desk: `/banners/ruedutun-v2-${n}.jpg` } : undefined;
     const banners: StartBanner[] = [
+      // The week of ซื้อขาด's ฿69 (owner, 2027-01-03), first in line for an account that has not paid; it goes by itself when the price ends.
+      ...(webLicence === false && salesLock && !isPaidActive && licenceSale && Date.now() >= SALES_NOTICE_FROM && has('plans') && !session?.isGuest ? [{ key: 'licence-sale', tone: 'pro' as const, chip: tr('จ่ายครั้งเดียว'),
+        title: tr('ซื้อขาดครั้งเดียว {0}', formatBaht(LICENCE_PRICES.sale.price)), text: tr('ใช้บนเว็บได้ตลอด'), action: tr('ดูแบบซื้อขาด'), art: '/plans/squirrel-plus-v2.png',
+        picture: language === 'th' ? { phone: '/banners/board-69-v1.jpg', desk: '/banners/board-69-v1.jpg' } : undefined, onOpen: open('plans') }] : []),
       ...(has('vault') || has('wht50') ? [{ key: 'season-hoard', tone: 'pro' as const, chip: tr("ฤดูตุน"), title: tr("ฤดูตุน ตุนเอกสารไว้ก่อนหน้าภาษี"),
         text: tr("เก็บสลิป ใบเสร็จ และใบ 50 ทวิ ไว้ให้ครบทั้งปี"), action: has('vault') ? tr("เปิดคลังเอกสาร") : tr("ดูใบ 50 ทวิ"), art: '/line/mascot-v6-document.png',
         picture: season(1), onOpen: open(has('vault') ? 'vault' : 'wht50') }] : []),
@@ -2868,7 +2876,7 @@ export default function App() {
       { key: 'all', label: tr("ทั้งหมด"), glyph: 'all', onOpen: () => setIsMobileMenuOpen(true) },
     ];
     const onReport = startHas('report') ? startOpen('report', () => setReportEntry('categories')) : undefined;
-    return { banners, tiles, onFinance: () => setPhoneFinance(true), onReport };
+    return { install: session?.isGuest ? undefined : <InstallStrip />, banners, tiles, onFinance: () => setPhoneFinance(true), onReport };
   })() : undefined;
   useEffect(() => {
     if (!notificationsAccess || !(session?.user?.email && isLoadedForUser === session.user.email) || dueReminderJobs.length === 0) return;
@@ -3921,7 +3929,7 @@ export default function App() {
         ? <main className="flex h-dvh items-center justify-center bg-brand-bg p-6 text-brand-text"><div className="text-center"><p>{tr("เปิดเอกสารไม่สำเร็จ กรุณาลองอีกครั้ง")}</p><button type="button" onClick={() => window.location.reload()} className="mt-4 rounded-xl bg-[#E65F2B] px-5 py-3 font-semibold text-white">{tr("ลองอีกครั้ง")}</button></div></main>
         : <FullPageLoader title={tr("กำลังเปิดเอกสารของคุณ…")} />;
     }
-    return <VaultProvider key={financeOwner} financeKey={financeOwner} available tier={isGuestProPreview ? 'free' : planTier}
+    return <VaultProvider key={financeOwner} financeKey={financeOwner} available tier={isGuestProPreview ? 'free' : limitTier}
       jobs={jobs} expenses={expenses} onUpgrade={() => navigatePath('/plans')} triggerConfirm={triggerConfirm} triggerAlert={triggerAlert}>
       <Suspense fallback={<FullPageLoader title={tr("กำลังเปิดเอกสารของคุณ…")} />}><LineDocumentsPage financeKey={financeOwner} jobs={jobs} expenses={expenses} /></Suspense>
       <CustomDialog dialog={dialog} onClose={() => setDialog(prev => ({ ...prev, isOpen: false }))} />
@@ -4218,7 +4226,7 @@ export default function App() {
             key={financeOwner}
             financeKey={financeOwner}
             available={isPhaseOneFeatureAvailable('vault', fullFeatureAccess) && !session.isGuest && Boolean(financeOwner)}
-            tier={isGuestProPreview ? 'free' : planTier}
+            tier={isGuestProPreview ? 'free' : limitTier}
             newcomer={newcomer}
             jobs={jobs}
             expenses={expenses}
@@ -4293,7 +4301,6 @@ export default function App() {
               {cloudSyncStatus==='failed' && <button className="mt-4 rounded-xl bg-brand-green-acc px-4 py-2 font-bold" onClick={()=>void loadCloudData(session.user.email)}>{tr("ลองโหลดอีกครั้ง")}</button>}
             </div>
           ) : <div>
-              {activeTab === 'dashboard' && isPhone && !session.isGuest && <InstallStrip />}
               {activeTab === 'dashboard' && (
                 <DashboardTab
                   fullFeatureAccess={fullFeatureAccess}
@@ -4338,7 +4345,7 @@ export default function App() {
                       fullFeatureAccess={fullFeatureAccess}
                       jobs={workJobs}
                       reminderAccess={session?.isGuest || financeGroupId ? undefined : {
-                        tier: planTier, lineLinked: Boolean(notifSettings.lineUserId), others: settings.appointments ?? [],
+                        tier: reminderTier, line: lineOpen, lineLinked: Boolean(notifSettings.lineUserId), others: settings.appointments ?? [],
                         onConnectLine: () => { setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 })); navigateTab('settings'); },
                       }}
                       onSheetSync={handleSheetSync}
@@ -4442,8 +4449,8 @@ export default function App() {
                   jobs={jobs}
                   triggerAlert={triggerAlert}
                   triggerConfirm={triggerConfirm}
-                  freePlan={planTier === 'free'}
-                  plusPlan={isPlus}
+                  freePlan={limitTier === 'free'}
+                  plusPlan={limitTier === 'plus'}
                   onUpgradePrompt={openProPromo}
                   onMobileBack={openPhoneMenu}
                   onOpenIssuer={() => { setSettingsEntry(entry => ({ view: 'business', n: entry.n + 1 })); navigateTab('settings'); }}
@@ -4577,7 +4584,7 @@ export default function App() {
                   onMoveJob={(id, patch, notice) => handleEditJob(id, patch, notice)}
                   onChangeAppointments={updateAppointments}
                   reminderAccess={session?.isGuest || financeGroupId ? undefined : {
-                    tier: planTier, lineLinked: Boolean(notifSettings.lineUserId), others: settings.appointments ?? [],
+                    tier: reminderTier, line: lineOpen, lineLinked: Boolean(notifSettings.lineUserId), others: settings.appointments ?? [],
                     onConnectLine: () => { setSettingsEntry(entry => ({ view: 'line', n: entry.n + 1 })); navigateTab('settings'); },
                   }}
                   onSwitchTab={(id: string) => { if (NAV_ITEMS.some(item => item.key === id)) navigateTab(id as TabKey); }}
@@ -4708,7 +4715,7 @@ export default function App() {
         )}
         {salesWindow && (
           <Suspense fallback={null}>
-            <SalesWindow kind={salesWindow} onClose={() => setSalesWindow(null)}
+            <SalesWindow kind={salesWindow} thai={language === 'th'} onClose={() => setSalesWindow(null)}
               onPlans={plan => { setSalesWindow(null); setIsAddJobOpen(false); navigateTab('plans'); window.setTimeout(() => document.querySelector(`[data-testid="${plan}-card"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' }), 400); }} />
           </Suspense>
         )}

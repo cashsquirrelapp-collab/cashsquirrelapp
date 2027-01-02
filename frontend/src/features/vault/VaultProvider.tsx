@@ -566,7 +566,7 @@ function UploadDialog({ request, financeKey, available, freeLeft, fileLimit, plu
           <p className="mt-2 text-[13px] leading-relaxed text-brand-muted">{plusPlan
             ? tr("ลบไฟล์ที่ไม่ใช้แล้วเพื่อเพิ่มไฟล์ใหม่ หรืออัปเกรดเป็น Pro เพื่อเก็บได้ {0}", spaceLabel(PLAN_LIMITS.pro.vaultBytes))
             : isProSpace(fileLimit) ? tr("ลบไฟล์ที่ไม่ใช้แล้วเพื่อเพิ่มไฟล์ใหม่")
-            : tr("ลบไฟล์ที่ไม่ใช้แล้วเพื่อเพิ่มไฟล์ใหม่ หรืออัปเกรดเป็น Plus เพื่อเก็บได้ {0}", spaceLabel(PLAN_LIMITS.plus.vaultBytes))}</p>
+            : tr("ลบไฟล์ที่ไม่ใช้แล้วเพื่อเพิ่มไฟล์ใหม่ หรือซื้อขาดเพื่อเก็บได้ {0}", spaceLabel(PLAN_LIMITS.plus.vaultBytes))}</p>
           {!isProSpace(fileLimit) && <button type="button" onClick={onUpgrade} className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#E65F2B] text-[14px] font-semibold text-white hover:bg-[#D35221] cursor-pointer">{tr("ดูแพ็กเกจ")}</button>}
         </div>
       ) : doneIds ? (

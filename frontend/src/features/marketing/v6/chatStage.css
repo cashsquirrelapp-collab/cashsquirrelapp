@@ -52,13 +52,7 @@
 .cs6-lead { margin: 8px 0 0; font-size: 18px; color: #4A4440; }
 
 .pc6 { max-width: 1080px; margin: 34px auto 0; text-align: left; }
-.pc6-switch { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 100%; max-width: 420px; margin: 0 auto; padding: 4px; box-sizing: border-box;
-  border-radius: 999px; border: 1px solid #EFE7E1; background: #FFFFFF; box-shadow: 0 1px 2px rgba(60, 40, 28, 0.04); }
-.pc6-switch button { position: relative; min-height: 44px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent; color: #4A4440; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.pc6-switch button.is-on { background: linear-gradient(165deg, #A63F1B 0%, #C24A16 100%); color: #FFFFFF; box-shadow: 0 6px 14px -8px rgba(166, 63, 27, 0.8); }
-.pc6-best { position: absolute; top: -13px; left: 50%; z-index: 2; display: inline-flex; align-items: center; gap: 4px; padding: 1px 10px; border-radius: 999px; transform: translateX(-50%) rotate(-3deg);
-  background: linear-gradient(90deg, #FFE7A3, #FFC24D); color: #3A1E10; font-size: 12px; font-weight: 700; line-height: 1.6; white-space: nowrap; box-shadow: 0 4px 10px rgba(193, 120, 23, 0.35); pointer-events: none; }
-.pc6-cards { margin-top: 30px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.pc6-cards { max-width: 860px; margin: 30px auto 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
 .pc6-card { --c-ink: #1C1917; --c-line: rgba(28, 25, 23, 0.08); --c-ic: #FFEDE2; --c-ic-ink: #E65F2B; position: relative; overflow: hidden; display: flex; flex-direction: column; padding: 10px 10px 16px; border-radius: 30px;
   background: #FFFFFF; box-shadow: 0 18px 40px -24px rgba(60, 40, 28, 0.35), inset 0 0 0 1px #F1E8E2; }
 .pc6-card.is-pro { --c-ink: #FFFFFF; --c-line: rgba(255, 255, 255, 0.1); --c-ic: rgba(255, 209, 102, 0.16); --c-ic-ink: #FFD166; background: linear-gradient(180deg, #24140E 0%, #170D09 100%);
@@ -166,8 +160,6 @@
   .cs6-pricing h2, .cs6-faq h2 { font-size: 28px; }
   .cs6-lead { font-size: 16px; }
   .pc6-cards { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  .pc6-card.is-pro { order: -1; }
-  .pc6-switch { max-width: 360px; }
   .cs6-faq { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 64px 16px 0; }
   .cs6-faq details { padding: 0 16px; }
   .cs6-faq summary { font-size: 16px; }
@@ -619,3 +611,21 @@ button.fx6-go { border: 0; padding: 0 16px; font-family: inherit; line-height: 1
 .cs6-plan-switch button:focus-visible { outline: 2px solid #C24A16; outline-offset: 2px; }
 .cs6v .cs6-plan-switch { display: flex; width: fit-content; margin-top: 20px; }
 .cs6v .cs6-plan-switch button { min-height: 40px; padding: 0 18px; font-size: 15px; }
+
+/* ซื้อขาด's first week (owner, 2027-01-02): ฿99 struck beside ฿69 and the days counting down; what it leaves out is said on the card. */
+.pc6-was { color: #FFFFFF; font-size: 18px; font-weight: 600; text-decoration-thickness: 2px; }
+.pc6-hero .pc6-count { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; margin-top: 14px; padding: 8px 10px; border-radius: 14px; background: rgba(20, 8, 4, 0.38); }
+.pc6-count .pf-count-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; line-height: 1.5; color: #FFFFFF; }
+.pc6-count .pf-count-digits { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.pc6-count .pf-count-chip { display: inline-flex; align-items: baseline; gap: 2px; padding: 3px 7px; border-radius: 8px; background: #FFFFFF; color: #1C1917; font-size: 15px; line-height: 1.35; }
+.pc6-count .pf-count-chip small { font-size: 11px; color: #57534E; }
+.pc6-count .pf-count-chip.is-seconds { background: #1C1917; color: #FFFFFF; }
+.pc6-count .pf-count-colon { font-weight: 600; color: #FFFFFF; }
+.pc6-hero:has(.pc6-count) .pc6-char { bottom: 48px; }
+.pc6-without { display: grid; gap: 6px; margin: 12px 6px 0; padding: 12px 0 0; border-top: 1px solid var(--c-line); list-style: none; }
+.pc6-without li { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 1.55; color: #57534E; }
+.pc6-without svg { flex: none; margin-top: 3px; }
+.pc6-hero .pc6-name { margin-top: 8px; line-height: 1.5; }
+.pc6-was { text-decoration-thickness: 1.5px; }
+.pc6-without li { gap: 14px; }
+.pc6-without { padding-inline: 8px; }

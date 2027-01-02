@@ -1,7 +1,7 @@
 /* The week's notice and the lock's window (SalesWindow.tsx), on the popup card of popups/popupBanner.css. */
 .pop-card.sw-card { --pf-cream: #F4F2F0; --pf-chip: #FFFFFF; width: min(400px, calc(100vw - 32px)); padding: 26px 22px 20px; text-align: center; }
 .sw-card h2 { margin: 0 26px; font-size: 21px; font-weight: 600; line-height: 1.45; text-wrap: balance; }
-.sw-card p { margin: 8px 0 0; font-size: 15px; line-height: 1.6; color: #44403C; }
+.sw-card p { margin: 8px 0 0; font-size: 15px; line-height: 1.6; color: #44403C; text-wrap: balance; }
 .sw-card .sw-note { font-size: 13.5px; color: #57534E; }
 .sw-price { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 10px; margin: 16px 0 10px; font-size: 16px; font-weight: 600; }
 .sw-price s { font-weight: 500; color: #57534E; }
@@ -13,3 +13,24 @@
 .dark .pop-card.sw-card { --pf-cream: #2A2B30; --pf-chip: #1B1C20; }
 .dark .sw-card p, .dark .sw-card .sw-note, .dark .sw-price s, .dark .sw-close { color: #A8A29E; }
 .dark .sw-price strong, .dark .sw-pro { color: #FFA473; }
+
+/* The campaign poster: the picture on top, its dark foot carries the live words, the countdown and the buttons. */
+.pop-card.sw-poster { width: min(390px, calc(100vw - 32px), 58dvh); min-width: min(300px, calc(100vw - 32px)); border-radius: 26px; background: #4A180A; color: #FFF6E6; text-align: center; box-shadow: 0 30px 70px -18px rgba(40, 10, 0, 0.7); }
+.sw-poster img { display: block; flex-shrink: 0; width: 100%; height: auto; }
+.sw-words { position: relative; flex-shrink: 0; padding: 12px 20px 14px; background: linear-gradient(180deg, #6A230D, #4A180A 40%); }
+.sw-words h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.5; color: #FFFFFF; text-wrap: balance; }
+.sw-words p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.55; color: #FFE3CC; text-wrap: balance; }
+.sw-poster .sw-count { margin-top: 10px; padding: 0; background: none; }
+.sw-poster .pf-count-label { color: #FFD88A; }
+.sw-poster .pf-count-chip { background: #FFF6E6; color: #4A180A; }
+.sw-poster .pf-count-chip small { color: #6B4A3A; }
+.sw-poster .pf-count-chip.is-seconds { background: #E65F2B; color: #FFFFFF; }
+.sw-poster .pf-count-colon { color: #FFD88A; }
+.sw-poster .pop-cta { width: 100%; min-height: 50px; margin: 12px 0 8px; border-radius: 25px; background: linear-gradient(180deg, #FFF3D6, #FFC865); color: #5A1C08; font-size: 17px; }
+.sw-poster .sw-pro { margin-top: 0; color: #FFD88A; }
+.sw-poster .sw-close { top: 10px; right: 10px; width: 44px; height: 44px; color: #FFFFFF; }
+.sw-poster .sw-close::before { content: ''; position: absolute; inset: 5px; z-index: -1; border-radius: 50%; background: rgba(40, 12, 4, 0.62); }
+.sw-poster .sw-close { z-index: 2; isolation: isolate; }
+/* Computers: never more than about 70% of the screen's height (owner, 2026-12-06). Small phones: the line stays on one row. */
+@media (min-width: 1024px) { .pop-card.sw-poster { width: min(390px, 39dvh); } }
+@media (max-width: 384px) { .sw-words { padding-inline: 12px; } .sw-words p { font-size: 13px; letter-spacing: -0.01em; } }

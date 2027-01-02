@@ -349,11 +349,11 @@ const NO_REMINDER: Partial<Job> = { remindAt: null, remindTime: null, remindKind
 /** เตือนใน LINE: the form's own block, opened in the page under its row. */
 function ReminderRow({ job, apply, editing, access, phone }: { job: Job; apply: Apply; editing: JobEditing; access: ReminderAccess; phone: boolean }) {
   const [open, setOpen] = React.useState(false);
-  const said = reminderWords(job);
+  const said = reminderWords(job), inLine = access.line !== false;
   return (
     <>
-      <PeekRow icon={BellRing} label={tr("เตือนใน LINE")} clear={Boolean(said) && { label: tr("ยกเลิกการเตือน"), clears: true, run: () => { setOpen(false); apply(NO_REMINDER, tr("ยกเลิกการเตือนแล้ว")); } }}>
-        <button type="button" className={`wb-field is-line${open ? ' is-open' : ''}`} aria-expanded={open} aria-label={tr("เตือนใน LINE: {0}", said ?? tr("ไม่ได้ตั้ง"))} onClick={() => setOpen(!open)}>
+      <PeekRow icon={BellRing} label={inLine ? tr("เตือนใน LINE") : tr("แจ้งเตือน")} clear={Boolean(said) && { label: tr("ยกเลิกการเตือน"), clears: true, run: () => { setOpen(false); apply(NO_REMINDER, tr("ยกเลิกการเตือนแล้ว")); } }}>
+        <button type="button" className={`wb-field is-line${open ? ' is-open' : ''}`} aria-expanded={open} aria-label={inLine ? tr("เตือนใน LINE: {0}", said ?? tr("ไม่ได้ตั้ง")) : tr("แจ้งเตือน: {0}", said ?? tr("ไม่ได้ตั้ง"))} onClick={() => setOpen(!open)}>
           <span>{said ?? <span className="wb-field-empty"><Plus aria-hidden="true" />{tr("ตั้งเตือน")}</span>}</span><ChevronDown aria-hidden="true" />
         </button>
       </PeekRow>
@@ -375,7 +375,7 @@ function ReminderForm({ job, apply, editing, access, phone, onDone }: { job: Job
   const save = () => {
     const wrong = reminderError({ date, time, now: bangkokNow(), tier: access.tier, usedThisMonth: used });
     if (wrong) { setProblem(wrong); return; }
-    apply({ remindAt: date, remindTime: time, remindKind: kind, remindNote: kind === 'other' ? note.trim() || null : null }, tr("ตั้งเตือนใน LINE แล้ว"));
+    apply({ remindAt: date, remindTime: time, remindKind: kind, remindNote: kind === 'other' ? note.trim() || null : null }, access.line === false ? tr("ตั้งเตือนแล้ว") : tr("ตั้งเตือนใน LINE แล้ว"));
     onDone();
   };
   const clear = () => { if (had) apply(NO_REMINDER, tr("ยกเลิกการเตือนแล้ว")); onDone(); };

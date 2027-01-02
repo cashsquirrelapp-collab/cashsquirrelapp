@@ -13,8 +13,8 @@ import { BookOpen, Bug, CircleHelp, Coins, Facebook, FileText, Instagram, Mail, 
 import { BrandLockup } from '../../../components/brand/BrandLogo';
 import { LineLogo } from '../../../components/ui/LineLogo';
 import { formatBaht, proPriceParts } from '../../../../../shared/proPricing';
-import { PLAN_LIMITS, spaceLabel } from '../../../../../shared/plans';
-import { monthPromoCountdown, useMonthPromoRunning } from '../../billing/promoNotice';
+import { LICENCE_PRICES } from '../../../../../shared/salesSystem';
+import { monthPromoCountdown, useLicenceSale, useMonthPromoRunning } from '../../billing/promoNotice';
 import { currentLanguage } from '../../../i18n/currentLanguage';
 import { tr, trc, T } from '../../../i18n/tr';
 import '../v4/demos.css';
@@ -79,16 +79,16 @@ const NOTES = [
 // Updated 2026-12-09 (owner: "อัปเดตข้อมูลในตรงคำถามที่พบบ่อยด้วย"): the three plans as they are now, their figures from
 // shared/plans.ts so the answers move with them; sign-up with LINE; every document's client link. A line break starts a new
 // line; with `named`, each line opens with a plan's name, in bold, so each plan is easy to find.
-const free = PLAN_LIMITS.free, plus = PLAN_LIMITS.plus, pro = PLAN_LIMITS.pro;
 const FAQ: { q: string; a: string; args?: (string | number)[]; named?: true }[] = [
   { q: T('Krarok เหมาะกับใคร?'), a: T('ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และผู้ที่รับงานจากลูกค้าหลายราย ซึ่งต้องการติดตามว่ายอดใดได้รับแล้วและยอดใดค้างรับ') },
-  { q: T('เริ่มใช้งานฟรีได้หรือไม่?'), a: T('ได้ สมัครด้วย LINE, Google, Facebook หรืออีเมล โดยไม่ต้องใช้บัตร') },
-  { q: T('Free, Plus และ Pro ต่างกันอย่างไร?'),
-    a: T('Free ใช้เลขากระรอกใน LINE ได้ ส่งบิลหรือสลิปให้เลขาอ่าน {0} ใบต่อเดือน ออกเอกสาร {1} ฉบับต่อเดือน พื้นที่เก็บไฟล์ {2}\nPlus ออกเอกสารได้ไม่จำกัด ไม่มีลายน้ำ ใส่โลโก้และสีแบรนด์ได้ เลขาเตือนส่งงานและเงินเข้าทุกเช้า อ่านบิล {3} ใบต่อเดือน พื้นที่ {4}\nPro ได้ทุกอย่างใน Plus อ่านบิลได้ไม่จำกัด มีผู้ช่วยภาษีและรายงานกำไร พื้นที่ {5}'),
-    args: [free.billReadsPerMonth ?? 0, free.documentsPerMonth ?? 0, spaceLabel(free.vaultBytes), plus.billReadsPerMonth ?? 0, spaceLabel(plus.vaultBytes), spaceLabel(pro.vaultBytes)], named: true },
-  { q: T('ออกใบเสนอราคาได้หรือไม่?'), a: T('ได้ทุกแพ็กเกจ พร้อมใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี และดาวน์โหลด PDF ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที ไม่ต้องสมัคร') },
-  { q: T('เชื่อมต่อ LINE อย่างไร?'), a: T('ใช้ได้ทุกบัญชี แอด LINE Krarok บอกชื่อให้เลขาเรียก แล้วพิมพ์คุยได้เลย หรือถ้ามีบัญชีบนเว็บอยู่แล้ว ไปที่ ตั้งค่า > LINE แล้วกดเชื่อมต่อ') },
-  { q: T('ยกเลิก Plus หรือ Pro ได้หรือไม่?'), a: T('ได้ทุกเมื่อ ปิดการต่ออายุได้ที่หน้าแพ็กเกจ และใช้งานต่อได้จนถึงสิ้นรอบที่ชำระแล้ว') },
+  { q: T('ทดลองใช้ก่อนได้หรือไม่?'), a: T('ได้ สมาชิกใหม่ใช้ Pro ได้ครบทุกอย่างฟรี 7 วัน โดยไม่ต้องใช้บัตร แล้วค่อยเลือกซื้อขาดหรือสมัคร Pro') },
+  { q: T('ซื้อขาดกับ Pro ต่างกันอย่างไร?'),
+    a: T('ซื้อขาด จ่ายครั้งเดียว ใช้บนเว็บได้ตลอด ทั้งจัดการงาน จัดการเงิน ออกเอกสาร และเชื่อม Google Sheets ไม่รวม LINE และการคุยกับเลขา\nPro จ่ายรายเดือน ได้ทุกอย่างในแบบซื้อขาด พร้อมใช้ผ่าน LINE คุยกับเลขา และให้เลขาเตือนใน LINE เลิก Pro แล้วยังใช้บนเว็บต่อได้ ไม่ต้องซื้อขาดเพิ่ม'),
+    named: true },
+  { q: T('แบบซื้อขาดแจ้งเตือนได้หรือไม่?'), a: T('ได้ เพิ่ม Krarok ไปหน้าจอโฮมแล้วเปิดการแจ้งเตือน ระบบจะแจ้งเตือนผ่านเว็บ ส่วนการแจ้งเตือนทาง LINE อยู่ในแพ็กเกจ Pro') },
+  { q: T('ออกใบเสนอราคาได้หรือไม่?'), a: T('ได้ทั้งแบบซื้อขาดและ Pro พร้อมใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี และดาวน์โหลด PDF ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที ไม่ต้องสมัคร') },
+  { q: T('เชื่อมต่อ LINE อย่างไร?'), a: T('LINE อยู่ในแพ็กเกจ Pro และช่วงทดลอง แอด LINE Krarok บอกชื่อให้เลขาเรียก แล้วพิมพ์คุยได้เลย หรือถ้ามีบัญชีบนเว็บอยู่แล้ว ไปที่ ตั้งค่า > LINE แล้วกดเชื่อมต่อ') },
+  { q: T('ยกเลิก Pro ได้หรือไม่?'), a: T('ได้ทุกเมื่อ ปิดการต่ออายุได้ที่หน้าแพ็กเกจ ใช้ Pro ต่อได้จนถึงสิ้นรอบที่ชำระแล้ว หลังจากนั้นยังใช้บนเว็บต่อได้') },
 ];
 
 /** Thai lines that must break where they were written; each piece stays whole. */
@@ -226,7 +226,8 @@ export default function CleanLanding() {
   useRoundedLatin();
   useLightOnly();
   const promoRunning = useMonthPromoRunning();
-  const price = proPriceParts('month');
+  // What the page sells first (owner, 2027-01-02); the price moves with the sale week by itself.
+  const price = (useLicenceSale() ? LICENCE_PRICES.sale : LICENCE_PRICES.regular).price;
   const root = React.useRef<HTMLDivElement>(null);
   // Owner, 2026-12-23: a computer is sold the web, a phone is sold LINE. The first screen's line and picture, the place of the big
   // board and the words about LINE follow the visitor's own screen.
@@ -386,7 +387,7 @@ export default function CleanLanding() {
               <span className="gl-nw">{trc('hero', 'ผู้ช่วยจัดการงาน')}</span><wbr /><span className="gl-nw cl-grad">{trc('hero', 'ของฟรีแลนซ์')}</span>
             </h1>
             {/* Where it lives (owner: "it's unclear whether the app is for the computer or the phone") */}
-            <p className="v7-hero-line">{keep(tr(wide ? 'ใช้งานเต็มจอบนคอมพิวเตอร์ เชื่อมต่อ LINE เพื่อบันทึกงานได้ทุกที่' : 'ใช้งานผ่าน LINE ได้ทันที ไม่ต้องติดตั้งแอปเพิ่ม'))}</p>
+            <p className="v7-hero-line">{keep(tr(wide ? 'เห็นทุกงานบนกระดานเดียว ตั้งแต่รับบรีฟจนส่งมอบ ใช้ได้ทั้งคอมพิวเตอร์และมือถือ' : 'เห็นทุกงานบนกระดานเดียว ตั้งแต่รับบรีฟจนส่งมอบ'))}</p>
             <LaunchCountdown />
             <div className="cl-cta"><StartButton /><SignupCount /></div>
           </div>
@@ -434,7 +435,7 @@ export default function CleanLanding() {
         <section className="cl-pricing" aria-labelledby="cl-price-title">
           <div className="cl-head">
             <span className="cl-eyebrow">{trc('eyebrow', 'ราคา')}</span>
-            <h2 id="cl-price-title">{tr('เลขากระรอก')} <span className="cl-underline gl-nw">{tr('วันละไม่ถึง {0}', formatBaht(Math.ceil(price.price / 30)))}<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M3 14 C 60 4, 120 18, 180 9 S 270 6, 297 12" /></svg></span></h2>
+            <h2 id="cl-price-title">{tr('กระดานจัดการงาน')} <span className="cl-underline gl-nw">{tr('ซื้อขาดครั้งเดียว {0}', formatBaht(price))}<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M3 14 C 60 4, 120 18, 180 9 S 270 6, 297 12" /></svg></span></h2>
           </div>
           {/* the plan cards with an example behind every line (v6/PlanCards.tsx, owner 2026-12-08) */}
           <div id="pricing" className="cl-plans-v6"><Plans loginHref={LOGIN} /></div>

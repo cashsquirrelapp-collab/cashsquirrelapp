@@ -29,7 +29,7 @@ import {
   ArrowLeft, Bell, Building2, FileSpreadsheet, CalendarClock, Clock3, Copy, Database, Download, ExternalLink, FileJson, FileText,
   Globe, Link2, MessageCircleHeart, LogOut, Monitor, Moon, PenLine, PiggyBank, Plus, RefreshCw, ShieldCheck, Sun, Target, Trash2,
   Upload, User, UserRound,
-  BriefcaseBusiness, Sparkles, FileCheck2, IdCard,
+  BriefcaseBusiness, Sparkles, FileCheck2, IdCard, SquarePlus,
 } from 'lucide-react';
 import { Drawer } from '../../components/ui/Drawer';
 import { LineLogo } from '../../components/ui/LineLogo';
@@ -50,6 +50,7 @@ import { DocumentPreview, DEFAULT_LOGO_HEIGHT, MIN_LOGO_HEIGHT, MAX_LOGO_HEIGHT 
 import { findThaiBank } from '../invoices/thaiBanks';
 import { BankPicker } from './BankPicker';
 import { PushPanel } from '../notifications/PushPanel';
+import { addToHomeScreen, useInstallWay } from '../../services/install';
 import { inFirstWeek } from '../../../../shared/firstWeek';
 import { AvatarCropper } from './AvatarCropper';
 
@@ -259,6 +260,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const lineAccess = isPhaseOneFeatureAvailable('line', fullFeatureAccess);
   const hasPaidPlan = Boolean(isPro || isPlus);
   const canLine = lineOpen ?? Boolean(isPro);
+  const installWay = useInstallWay();
   const notificationsAccess = isPhaseOneFeatureAvailable('notifications', fullFeatureAccess);
   const [requestedView, setView] = useState<SettingsView>(initialView);
   const mobile = useMobileLayout();
@@ -1123,7 +1125,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               wht50={isPhaseOneFeatureAvailable('wht50', fullFeatureAccess) || Boolean(notifSettings.wht50ReminderEnabled)}
               onChange={patch => { onUpdateNotifSettings({ ...notifSettings, ...patch }); persistNotifPatch(patch); }} onUpgrade={() => onSwitchTab('plans')} />}
             <div className={`${uiSurface} overflow-hidden`}>
-              <NavRow lead={<LineLogo size={30} />} title="LINE" desc={tr("เชื่อมต่อเพื่อรับสรุปและติดตามเอกสารในแชท LINE")} value={lineStatus} onClick={() => openView('line')} />
+              <NavRow lead={<LineLogo size={30} />} title="LINE" desc={canLine ? tr("เชื่อมต่อเพื่อรับสรุปและติดตามเอกสารในแชท LINE") : tr("อยู่ในแพ็กเกจ Pro")} value={lineStatus} onClick={() => openView('line')} />
             </div>
             {lineConnected && hasPaidPlan && <Panel title={tr("ลองรับแจ้งเตือนทาง LINE")} desc={tr("ส่งข้อความตัวอย่างใกล้ครบกำหนด วันนี้ และเลยกำหนด เข้าบัญชี LINE ที่คุณเชื่อมไว้เท่านั้น ไม่มีผลกับงานหรือยอดเงินจริง")}>
               <button type="button" onClick={handleTestReminder} disabled={reminderTestBusy} className={`${uiSecondaryButton} min-h-11 px-4 text-[13px] disabled:opacity-50`}>
@@ -1174,7 +1176,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <div className="flex items-center gap-4">
                 <LineLogo size={56} />
                 <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 text-[16px] font-semibold text-brand-text">LINE {!canLine && !lineConnected && <ProBadge name="Plus" />}</p>
+                  <p className="flex items-center gap-2 text-[16px] font-semibold text-brand-text">LINE {!canLine && !lineConnected && <ProBadge name="Pro" />}</p>
                   <p className="mt-0.5 flex items-center gap-1.5">
                     <span className={`h-2 w-2 rounded-full ${lineConnected ? 'bg-[#06C755]' : 'bg-[#B8B2AB]'}`} />{lineStatus}
                   </p>
@@ -1186,8 +1188,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   : hasPaidPlan
                     ? tr("เชื่อมบัญชี LINE เพื่อรับแจ้งเตือนเดียวกับอีเมล เผื่อพลาดดูอีเมล (ข้อมูลงานและยอดเงินจะปรากฏในแชท LINE)")
                     : canLine
-                    ? inFirstWeek(session?.user?.created_at) ? tr("เชื่อมบัญชี LINE เพื่อคุยกับเลขากระรอกและจดงานในแชท") : tr("เชื่อมบัญชี LINE เพื่อคุยกับเลขากระรอกและจดงานในแชท แจ้งเตือนรายวันมีในแพ็กเกจ Plus และ Pro")
-                    : tr("ฟีเจอร์สำหรับสมาชิก Plus และ Pro — สมัครเพื่อเปิดใช้งาน")}
+                    ? inFirstWeek(session?.user?.created_at) ? tr("เชื่อมบัญชี LINE เพื่อคุยกับเลขากระรอกและจดงานในแชท") : tr("เชื่อมบัญชี LINE เพื่อคุยกับเลขากระรอกและจดงานในแชท ตั้งแต่ 11 ม.ค. 2570 LINE อยู่ในแพ็กเกจ Pro")
+                    : tr("LINE และเลขาอยู่ในแพ็กเกจ Pro แบบซื้อขาดใช้บนเว็บและรับแจ้งเตือนผ่านเว็บได้")}
               </p>
               {lineLoginResult && (
                 <p role={LINE_LINK_RESULTS[lineLoginResult].ok ? 'status' : 'alert'} data-testid="line-link-result"
@@ -1336,6 +1338,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       onClick={() => setSheet('display')} />
                     {session && !session.isGuest && <NavRow icon={MessageCircleHeart} title={tr("วิธีพูดของเลขา")} desc={tr("สุภาพ กันเอง กวน ๆ หรือให้เลขาเรียนจากวิธีพิมพ์ของคุณ")}
                       value={talk.mode ? tr(TALK_MODE_LABEL[talk.mode]) : undefined} onClick={() => setSheet('talk')} />}
+                    {installWay !== 'none' && installWay !== 'installed' && <NavRow icon={SquarePlus} title={tr("เพิ่มไปหน้าจอโฮม")} desc={tr("เปิดใช้ได้ทันที และรับแจ้งเตือนได้")} onClick={() => void addToHomeScreen()} />}
                   </Section>
                 </div>
 
@@ -1355,7 +1358,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   {/* LINE and the reminders share one section (owner, 2026-10-21). Since 2026-11-15 LINE is open to every
                       account and the 08:00 reminders come with Plus, so the title no longer says Pro. */}
                   {(lineAccess || notificationsAccess || hasExistingNotifications) && <Section icon={Link2} title={tr("LINE · การแจ้งเตือน")} id="settings-connect">
-                    {lineAccess && <NavRow lead={<LineLogo size={30} />} title="LINE" desc={tr("เชื่อมต่อ LINE เพื่อรับแจ้งเตือน")} value={lineStatus} onClick={() => openView('line')} guide="line" />}
+                    {lineAccess && <NavRow lead={<LineLogo size={30} />} title="LINE" desc={canLine ? tr("เชื่อมต่อ LINE เพื่อรับแจ้งเตือน") : tr("อยู่ในแพ็กเกจ Pro")} value={lineStatus} onClick={() => openView('line')} guide="line" />}
                     {(notificationsAccess || hasExistingNotifications) && <NavRow icon={Bell} title={notificationsAccess ? tr("การแจ้งเตือน") : tr("จัดการการแจ้งเตือนเดิม")} desc={notificationsAccess ? tr("เปิดครั้งเดียว ได้ทุกการแจ้งเตือน") : tr("ปิดการแจ้งเตือนหรือยกเลิกช่องทางที่เชื่อมต่อไว้")} onClick={() => openView('notif')} guide="notif" />}
                   </Section>}
 

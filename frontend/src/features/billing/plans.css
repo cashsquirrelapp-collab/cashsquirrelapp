@@ -694,3 +694,27 @@
 .pf-sheet-lines .pf-tier-icon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: #FFEDE2; color: #E65F2B; }
 .dark .pf-sheet-lines .pf-tier-icon { background: rgba(230, 95, 43, 0.18); color: #FF9A6B; }
 .pf-sheet-lines li.is-lead .pf-tier-icon { background: linear-gradient(150deg, #FF8A4C, #E65F2B); color: #FFFFFF; }
+
+/* ── Two things sold (owner, 2027-01-02): ซื้อขาด and Pro. Two wide columns; what ซื้อขาด does not have is said on the card ── */
+.pf-page .pf-tiers { max-width: 860px; margin-inline: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; gap: 20px; }
+.pf-without { display: grid; gap: 6px; margin: 12px 6px 0; padding: 12px 0 0; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); list-style: none; color: #57534E; }
+.pf-without li { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 1.55; }
+.pf-without svg { flex: none; margin-top: 3px; }
+.pf-pcard .pf-without { margin-inline: 10px; }
+.dark .pf-without { color: #C9C4BF; }
+.pf-plus-manage { max-width: 420px; margin: 16px auto 0; }
+.pf-tiers .pf-tier[data-tier="web"] .plan-was, .pf-pcard[data-tier="web"] .plan-was { color: #FFFFFF; font-weight: 600; text-decoration-thickness: 2px; }
+.pf-tiers .pf-tier[data-tier="web"] .pf-save, .pf-pcard[data-tier="web"] .pf-pcard-save { background: #FFFFFF; color: #A63F1B; box-shadow: none; }
+.pf-tiers .pf-tier[data-tier="web"] .pf-count { background: rgba(20, 8, 4, 0.38); }
+.pf-tiers .pf-tier[data-tier="web"] .pf-count-label { color: #FFFFFF; }
+.pf-tiers .pf-tier[data-tier="web"] .pf-count-chip { background: #FFFFFF; color: #1C1917; }
+.pf-tiers .pf-tier[data-tier="web"] .pf-count-chip.is-seconds { background: #1C1917; color: #FFFFFF; }
+.pf-tiers .pf-tier[data-tier="web"] .pf-count-colon { color: #FFFFFF; }
+/* ซื้อขาด's tall first letter keeps clear of the badge; the minus stands in the icons' column. */
+.pf-pcard .pf-pcard-name, .pf-tiers .pf-tier-hero .pf-tier-name { margin-top: 8px; line-height: 1.5; }
+.pf-without svg { width: 15px; margin: 3px 0 0; }
+.pf-without li { gap: 14px; }
+.pf-tiers .pf-without { padding-inline: 8px; }
+.pf-tiers .pf-tier-hero .pf-tier-badge { transform: none; }
+.pf-tiers .pf-tier[data-tier="web"] .plan-was, .pf-pcard[data-tier="web"] .plan-was { font-size: 18px; text-decoration-thickness: 1.5px; text-decoration-color: rgba(255, 255, 255, 0.9); }
+.pf-pcard[data-tier="web"] .pf-pcard-hero:has(.pf-pcard-count) .pf-pcard-char { bottom: 68px; width: 118px; right: -8px; }

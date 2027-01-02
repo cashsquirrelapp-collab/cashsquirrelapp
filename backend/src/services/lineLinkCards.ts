@@ -199,7 +199,7 @@ export function buildLineHello(options: { liffId?: string; signup: boolean; shee
   // two short paragraphs and one big start button; the picture starts too. The ten picture cards follow.
   const sign = lineAppLink('/line/tour-v4/welcome-hero.jpg')?.uri;
   const startLink = links.start ? { ...links.start, label: options.signup ? 'เริ่มใช้งานฟรี' : links.start.label } : undefined;
-  const welcome = { type: 'flex', altText: 'พิมพ์มา เลขาจดให้ รายรับ รายจ่าย สลิป ใบเสร็จ จบในแชท LINE นี้ ใช้ฟรี ไม่ต้องใช้อีเมล', contents: {
+  const welcome = { type: 'flex', altText: 'พิมพ์มา เลขาจดให้ รายรับ รายจ่าย สลิป ใบเสร็จ จบในแชท LINE นี้ ทดลองฟรี 7 วัน ไม่ต้องใช้อีเมล', contents: {
     type: 'bubble', size: 'giga',
     ...(sign ? { hero: { type: 'image', url: sign, size: 'full', aspectRatio: '1040:600', aspectMode: 'cover', ...(startLink ? { action: { type: 'uri', ...startLink } } : {}) } } : {}),
     // The picture alone, filling the bubble like a cover (owner, 2026-12-05: "ลบข้อความสีขาวออก ... เป็นรูปสี่เหลี่ยมเต็มช่อง ...

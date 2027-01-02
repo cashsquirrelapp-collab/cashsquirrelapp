@@ -456,7 +456,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
       return [
         ...[...list.filter(item => item.start), ...list.filter(item => !item.start)].map(item => ({
           key: item.id, tone: 'appointment' as Tone, time: item.start || null, title: item.title,
-          sub: [item.place, item.repeat ? tr(repeatWords(item.repeat)) : '', item.remindBefore === null || item.remindBefore === undefined ? '' : tr("เตือนใน LINE {0}", tr(remindChoiceWords(item.remindBefore)))].filter(Boolean).join(' · '),
+          sub: [item.place, item.repeat ? tr(repeatWords(item.repeat)) : '', item.remindBefore === null || item.remindBefore === undefined ? '' : tr(reminderAccess?.line === false ? "แจ้งเตือน {0}" : "เตือนใน LINE {0}", tr(remindChoiceWords(item.remindBefore)))].filter(Boolean).join(' · '),
           amount: null, open: () => setDialog({ appointment: item, date: item.date }), removals: [appointmentRemoval(item)],
         })),
         ...eventsOn(key).map(event => {
@@ -867,7 +867,7 @@ export default function CalendarTab({ fullFeatureAccess = false, receivablesAcce
                   <span className="mt-[5px] inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-brand-text" />
                   <span className="min-w-0 text-xs leading-5 text-brand-text">
                     <span className="font-medium">{item.title}</span>
-                    <span className="block text-brand-muted">{item.start ? `${appointmentTimeShort(item)} ${tr("น.")}` : tr("ทั้งวัน")}{item.place ? <> · <MapPin className="inline h-3 w-3 align-[-1px]" aria-hidden="true" /> {item.place}</> : null}{item.remindBefore !== null && item.remindBefore !== undefined ? ` · ${tr("เตือนใน LINE")}` : ''}</span>
+                    <span className="block text-brand-muted">{item.start ? `${appointmentTimeShort(item)} ${tr("น.")}` : tr("ทั้งวัน")}{item.place ? <> · <MapPin className="inline h-3 w-3 align-[-1px]" aria-hidden="true" /> {item.place}</> : null}{item.remindBefore !== null && item.remindBefore !== undefined ? ` · ${reminderAccess?.line === false ? tr("แจ้งเตือน") : tr("เตือนใน LINE")}` : ''}</span>
                   </span>
                 </button>
                 {take.x(tr("ลบ {0}", item.title), appointmentRemoval(item))}

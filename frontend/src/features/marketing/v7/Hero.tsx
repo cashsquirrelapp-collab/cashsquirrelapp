@@ -1,21 +1,18 @@
-import { Check } from 'lucide-react';
+import { Banknote, Check } from 'lucide-react';
 import { LineLogo } from '../../../components/ui/LineLogo';
 import { GmailLogo } from '../../../components/ui/GmailLogo';
 import { tr } from '../../../i18n/tr';
-import { LineChatWindow } from '../v6/LineChatWindow';
 import { useMedia } from '../v6/useMedia';
 import { AppScreen, PhoneScreen, Shot } from './Frames';
 import { LiveSquirrel } from './LiveSquirrel';
 
-// The first screen's picture. Owner, 2026-12-23: "บนเว็บไซต์อยากจะขายให้ ... คนใช้ในคอม คนที่ใช้ในมือถือจะขายให้คนใช้ในไลน์", so the picture
-// is the visitor's own device. Computers and iPads: ตารางงาน's board in a computer window, the app's squirrel on its top edge, and the
-// LINE chat that made the job on a small phone at its corner. Phones: that chat on a phone, the squirrel beside it and two cards about
-// the same job. The job is the story's (scripts/landing/plannerData.ts, STORY; the chat is the server's real card, v6/lineSamples.json).
+// The first screen's picture: the board, on the computer and on the phone (owner, 2027-01-02: "หน้าขายให้ชูบอร์ดจัดการงานเป็นจุดขายหลัก
+// อย่างเดียว เรื่องเงินเป็นตอนจบของเรื่อง"; until then phones showed the LINE chat). Computers and iPads: the board in a computer window, the
+// app's squirrel on its top edge, the phone's board at its corner. Phones: the phone's board, the squirrel beside it and two cards about
+// the story's job, moved on the board and then paid (scripts/landing/plannerData.ts, STORY).
 export function HeroCast() {
   const wide = useMedia('(min-width: 744px)');
-  const chat = (
-    <PhoneScreen className="v7-hero-phone" time="09:15" tone="chat"><div className="v7-chat cs6-inline"><LineChatWindow thread="storyTake" /></div></PhoneScreen>
-  );
+  const phone = <PhoneScreen className="v7-hero-phone" time="09:16" tone="board"><Shot name="phone-board" phone eager alt={tr('หน้าตารางงานแบบคัมบังบนมือถือ')} /></PhoneScreen>;
   if (wide) {
     return (
       <div className="v7-cast is-desk">
@@ -23,7 +20,7 @@ export function HeroCast() {
           <LiveSquirrel pose="wave" enter="jump" className="v7-hero-sq" />
           <AppScreen className="v8-hero-window"><Shot name="board" alt={tr('หน้าตารางงานแบบบอร์ดของแอปบนคอม แต่ละงานอยู่ในช่องตามขั้นตอน')} eager /></AppScreen>
         </div>
-        {chat}
+        {phone}
       </div>
     );
   }
@@ -31,10 +28,10 @@ export function HeroCast() {
     <div className="v7-cast">
       <div className="v7-cast-side" aria-hidden="true">
         <span className="v7-card is-new"><i><Check size={17} strokeWidth={3} /></i><span><b>{tr('เพิ่มงานใหม่บนบอร์ดแล้ว')}</b><small>{tr('ตัดคลิปโปรโมต · ร้านกาแฟดี')}</small></span></span>
-        <span className="v7-card is-line"><LineLogo size={34} /><span><b>{tr('ถึงกำหนดส่งงาน')}</b><small>{tr('เลขาแจ้งเตือนใน LINE')}</small></span></span>
+        <span className="v7-card is-line"><i><Banknote size={17} strokeWidth={2.4} /></i><span><b>{tr('ได้รับชำระเรียบร้อย')}</b><small>{tr('ตัดคลิปโปรโมต · {0}', '฿9,000')}</small></span></span>
         <LiveSquirrel pose="wave" enter="jump" className="v7-hero-sq" />
       </div>
-      {chat}
+      {phone}
     </div>
   );
 }

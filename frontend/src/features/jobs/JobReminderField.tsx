@@ -16,6 +16,8 @@ import { LineLogo } from '../../components/ui/LineLogo';
 
 export interface ReminderAccess {
   tier: PlanTier;
+  /** False where LINE is not the account's (ซื้อขาด, from 11 Jan 2570): the reminder comes as a web notification, with no count. */
+  line?: boolean;
   lineLinked: boolean;
   /** Settings › LINE. */
   onConnectLine?: () => void;
@@ -50,7 +52,7 @@ interface Props {
 export function reminderLimitText(tier: PlanTier): string | null {
   const limit = TIMED_REMINDER_LIMITS[tier];
   if (limit === null) return null;
-  return tier === 'free' ? tr("บัญชีฟรีตั้งเตือนใน LINE ได้เดือนละ {0} ครั้ง", limit) : tr("แพ็กเกจ Plus ตั้งเตือนใน LINE ได้เดือนละ {0} ครั้ง", limit);
+  return tier === 'free' ? tr("บัญชีนี้ตั้งเตือนใน LINE ได้เดือนละ {0} ครั้ง", limit) : tr("แพ็กเกจ Plus ตั้งเตือนใน LINE ได้เดือนละ {0} ครั้ง", limit);
 }
 
 /** Why the reminder cannot be saved as it is, or null. `now` is a Bangkok "YYYY-MM-DD HH:MM". */
@@ -68,7 +70,7 @@ export function reminderError(input: { date: string; time: string; now: string; 
 export default function JobReminderField({ date, time, onDate, onTime, kind, note, onKind, onNote, onClear, access, usedThisMonth, deliveryDate, stacked, error, today, tomorrow, inputClass }: Props) {
   const [open, setOpen] = React.useState(Boolean(date || time));
   React.useEffect(() => { if (date || time) setOpen(true); }, [date, time]);
-  const limit = TIMED_REMINDER_LIMITS[access.tier];
+  const limit = TIMED_REMINDER_LIMITS[access.tier], line = access.line !== false;
   const chips = [
     { label: tr("วันนี้"), date: today },
     { label: tr("พรุ่งนี้"), date: tomorrow },
@@ -94,13 +96,13 @@ export default function JobReminderField({ date, time, onDate, onTime, kind, not
       <div className="flex items-start justify-between gap-3">
         {/* Owner, 2026-12-15: "ตรงตั้งเตือนไลน์ในแอปพลิเคชันกูอยากให้ใส่โลโก้ไลน์ด้วย": the LINE logo beside the title. */}
         <div className="flex min-w-0 items-start gap-2.5">
-          <LineLogo size={32} className="mt-0.5" />
+          {line ? <LineLogo size={32} className="mt-0.5" /> : <BellRing className="mt-1 h-6 w-6 shrink-0 text-[#C24A16] dark:text-orange-300" aria-hidden="true" />}
           <div className="min-w-0">
-            <h3 id="job-form-remind-title" className="text-[15px] font-semibold text-brand-text">{tr("ตั้งเตือนใน LINE")}</h3>
-            <p className="mt-0.5 text-xs text-brand-muted">{tr("ถึงเวลาแล้ว เลขาจะส่งข้อความเตือนงานนี้ใน LINE")}</p>
+            <h3 id="job-form-remind-title" className="text-[15px] font-semibold text-brand-text">{line ? tr("ตั้งเตือนใน LINE") : tr("ตั้งเตือน")}</h3>
+            <p className="mt-0.5 text-xs text-brand-muted">{line ? tr("ถึงเวลาแล้ว เลขาจะส่งข้อความเตือนงานนี้ใน LINE") : tr("ถึงเวลาแล้ว แจ้งเตือนบนเครื่องที่เปิดการแจ้งเตือนไว้")}</p>
           </div>
         </div>
-        <div id="job-form-remind-quota" className={`shrink-0 rounded-[10px] border px-3 py-1.5 text-right ${left === 0
+        {line && <div id="job-form-remind-quota" className={`shrink-0 rounded-[10px] border px-3 py-1.5 text-right ${left === 0
           ? 'border-[#F2B8B8] bg-[#FFF1F1] dark:border-rose-400/40 dark:bg-rose-500/10' : 'border-brand-border bg-brand-faint'}`}>
           <p className="whitespace-nowrap text-[11px] leading-4 text-brand-muted">{otherMonth ? tr("ใช้ไปแล้วในเดือนที่เตือน") : tr("ใช้ไปแล้วเดือนนี้")}</p>
           {left === null ? (
@@ -109,7 +111,7 @@ export default function JobReminderField({ date, time, onDate, onTime, kind, not
             <p className={`whitespace-nowrap text-[15px] font-semibold leading-6 tabular-nums ${left === 0 ? 'text-[#C43A3A] dark:text-rose-300' : 'text-brand-text'}`}>
               {tr("{0}/{1} ครั้ง", used, limit ?? 0)}</p>
           )}
-        </div>
+        </div>}
       </div>
 
       {!open ? (
@@ -171,9 +173,9 @@ export default function JobReminderField({ date, time, onDate, onTime, kind, not
             </div>
           )}
           {error ? <p className="text-xs text-[#C43A3A] dark:text-rose-300">{error}</p>
-            : !time ? <p className="text-xs text-brand-muted">{tr("ใส่เวลาด้วย เลขาจะส่งข้อความตามเวลานั้น")}</p>
+            : !time ? <p className="text-xs text-brand-muted">{line ? tr("ใส่เวลาด้วย เลขาจะส่งข้อความตามเวลานั้น") : tr("ใส่เวลาด้วย จะแจ้งเตือนตามเวลานั้น")}</p>
             : null}
-          {!access.lineLinked && (
+          {line && !access.lineLinked && (
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[10px] bg-brand-faint px-3 py-2">
               <p className="min-w-0 text-xs text-brand-text">{tr("บัญชีนี้ยังไม่ได้เชื่อม LINE เชื่อมก่อนจึงจะได้รับข้อความเตือน")}</p>
               {access.onConnectLine && (
@@ -183,7 +185,7 @@ export default function JobReminderField({ date, time, onDate, onTime, kind, not
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <p className="min-w-0 text-xs text-brand-muted">{reminderLimitText(access.tier) ?? tr("ตั้งเตือนใน LINE ได้ไม่จำกัด")}</p>
+            <p className="min-w-0 text-xs text-brand-muted">{reminderLimitText(access.tier) ?? (line ? tr("ตั้งเตือนใน LINE ได้ไม่จำกัด") : tr("ตั้งเตือนได้ไม่จำกัด"))}</p>
             <button type="button" onClick={() => { onClear(); setOpen(false); }} className="shrink-0 h-8 px-1 text-xs text-brand-muted hover:text-brand-text cursor-pointer">
               {tr("ไม่ต้องเตือน")}</button>
           </div>

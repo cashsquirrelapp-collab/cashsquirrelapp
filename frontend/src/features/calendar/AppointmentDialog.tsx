@@ -75,7 +75,7 @@ export function AppointmentDialog({ open, appointment, date, appointments, jobs,
   const month = (draft?.remindAt ?? day).slice(0, 7);
   // Each time of one that repeats counts in the month (owner, 2026-12-15: "นับตามโควต้าเลย").
   const used = timedReminderCount([...jobs, ...remindersInMonth(appointments, month)], month, appointment?.id);
-  const limit = reminderAccess ? TIMED_REMINDER_LIMITS[reminderAccess.tier] : null;
+  const limit = reminderAccess ? TIMED_REMINDER_LIMITS[reminderAccess.tier] : null, inLine = reminderAccess?.line !== false;
   // The month's reminders are used up, and this appointment does not already hold one of them.
   const holdsOne = Boolean(appointment?.remindAt && appointment.remindTime && appointment.remindAt.slice(0, 7) === month);
   // One that repeats keeps its reminder: past the month's count its times wait for the next month, and LINE suggests the plans.
@@ -161,9 +161,9 @@ export function AppointmentDialog({ open, appointment, date, appointments, jobs,
             <input id="apt-place" value={place} maxLength={APPOINTMENT_TEXT_MAX} onChange={e => setPlace(e.target.value)} placeholder={tr("เช่น ออฟฟิศลูกค้า หรือ Zoom")} className={field()} />
           </PeekRow>
           {reminderAccess && (
-            <PeekRow icon={BellRing} label={tr("เตือนใน LINE")}>
+            <PeekRow icon={BellRing} label={inLine ? tr("เตือนใน LINE") : tr("แจ้งเตือน")}>
               <div className="space-y-2 pt-1">
-                <div role="radiogroup" aria-label={tr("เตือนใน LINE")} className="flex flex-wrap gap-1.5">
+                <div role="radiogroup" aria-label={inLine ? tr("เตือนใน LINE") : tr("แจ้งเตือน")} className="flex flex-wrap gap-1.5">
                   {choices.map(choice => (
                     <button key={String(choice)} type="button" role="radio" aria-checked={remindNow === choice} disabled={full}
                       onClick={() => { setRemind(choice); setError(null); }} className={chip(remindNow === choice)}>
@@ -175,12 +175,12 @@ export function AppointmentDialog({ open, appointment, date, appointments, jobs,
                     {tr("เดือนนี้ตั้งเตือนใน LINE ครบ {0} ครั้งแล้ว (นับรวมงานและนัด) นัดนี้ยังลงปฏิทินได้ตามปกติ แต่จะไม่แจ้งเตือน", limit ?? 0)}</p>
                 ) : (
                   <p className="text-xs leading-5 text-brand-muted">
-                    {allDay ? tr("นัดทั้งวันไม่มีเวลาเริ่ม เลขาจะส่งข้อความเตือนตอน 08:00 น.") : tr("เลขาส่งข้อความเตือนก่อนถึงเวลานัด")}
+                    {!inLine ? tr("แจ้งเตือนบนเครื่องที่เปิดการแจ้งเตือนไว้") : allDay ? tr("นัดทั้งวันไม่มีเวลาเริ่ม เลขาจะส่งข้อความเตือนตอน 08:00 น.") : tr("เลขาส่งข้อความเตือนก่อนถึงเวลานัด")}
                     {left !== null && !repeat && <> · {tr("เหลือโควต้าเตือน {0} จาก {1} ครั้ง", left, limit ?? 0)}</>}
                     {limit !== null && repeat && <> · {tr("นัดซ้ำนับทุกครั้งที่เตือน เดือนนี้นัดนี้เตือน {0} ครั้ง เหลือโควต้า {1} จาก {2} ครั้ง", repeatTimes, Math.max(0, limit - used), limit)}</>}
                   </p>
                 )}
-                {remindNow !== null && !reminderAccess.lineLinked && (
+                {inLine && remindNow !== null && !reminderAccess.lineLinked && (
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                     <p className="min-w-0 text-xs text-brand-text">{tr("บัญชีนี้ยังไม่ได้เชื่อม LINE เชื่อมก่อนจึงจะได้รับข้อความเตือน")}</p>
                     {reminderAccess.onConnectLine && <button type="button" onClick={reminderAccess.onConnectLine} className="h-8 shrink-0 text-xs font-semibold text-[#C24A16] hover:underline cursor-pointer dark:text-orange-300">{tr("เชื่อม LINE")}</button>}
