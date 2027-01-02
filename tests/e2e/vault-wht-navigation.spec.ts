@@ -11,7 +11,9 @@ const user = { adminLevel: 'owner' as const,
   user_metadata: {},
 };
 
-const bangkokNow = new Date(Date.now() + (7 * 60 * 60 * 1_000));
+// A fixed day, in the page too (setup): the sample jobs were paid on the first days of the year, still ahead on a real 2 January.
+const NOW = new Date('2026-12-15T05:00:00Z');
+const bangkokNow = new Date(NOW.getTime() + (7 * 60 * 60 * 1_000));
 const currentYear = bangkokNow.getUTCFullYear();
 const todayInBangkok = `${currentYear}-${String(bangkokNow.getUTCMonth() + 1).padStart(2, '0')}-${String(bangkokNow.getUTCDate()).padStart(2, '0')}`;
 const dateInCurrentYear = (day: number) => `${currentYear}-01-${String(day).padStart(2, '0')}`;
@@ -103,11 +105,12 @@ async function setup(
   vaultHandler: (route: Route) => Promise<void> | void = route => route.fulfill({ json: { files } }),
   dataSnapshot = snapshot,
 ) {
+  await page.clock.setFixedTime(NOW);
   await page.route('**/api/auth', route => route.fulfill({ json: { session: { user } } }));
   await page.route('**/api/profile', route => route.fulfill({ json: { userId: user.id, publicId: 'SQ-1111111111', displayName: 'Test user' } }));
   // The document vault and 50 ทวิ are not open to every account yet (shared/featureAvailability.ts): tested as a system admin.
   await page.route('**/api/groups?*', route => route.fulfill({ json: { systemRole: 'admin', groups: [], invitations: [], total: 0, page: 0 } }));
-  await page.route('**/api/data*', route => route.fulfill({ json: { snapshot: dataSnapshot, versions, subscription: { status: 'active', plan: 'pro_monthly', current_period_end: '2027-01-01T00:00:00Z' } } }));
+  await page.route('**/api/data*', route => route.fulfill({ json: { snapshot: dataSnapshot, versions, subscription: { status: 'active', plan: 'pro_monthly', current_period_end: '2099-01-01T00:00:00Z' } } }));
   await page.route('**/api/usage-analytics', route => route.fulfill({ json: { ok: true } }));
   await page.route('**/api/account', route => route.fulfill({ json: { backupEmail: null } }));
   await page.route('**/api/vault', vaultHandler);

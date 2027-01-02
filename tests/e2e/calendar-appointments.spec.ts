@@ -18,7 +18,7 @@ async function open(page:Page,width:number,height:number,appointments:unknown[]=
    statuses:[{id:'done',label:'จ่ายเงินครบแล้ว',behavior:'done'},{id:'pending',label:'ยังไม่จ่าย',behavior:'pending'}],job_types:['Sponsored Post'],
    notif_settings:{enabled:true,alertEmail:user.email,serviceType:'mailto',pendingQueue:[],lineUserId:'U1'},avatar_data_url:null,issuer_profile:null},
    versions:{cashflow_jobs:{j1:1},cashflow_expenses:{},cashflow_goals:{},cashflow_invoices:{},cashflow_documents:{settings:1,statuses:1,job_types:1,notif_settings:1}},
-   subscription:free?null:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
+   subscription:free?null:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}});
  });
  await page.addInitScript(email=>{sessionStorage.setItem(`cashflow_queue_checked_${email}_2026-12-12`,'1');},user.email);
  await page.setViewportSize({width,height});

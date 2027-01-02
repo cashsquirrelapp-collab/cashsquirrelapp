@@ -23,7 +23,7 @@ async function open(page: Page, settings: Record<string, unknown>) {
     jobs: [], expenses, goals: [], invoices: [], statuses, job_types: ['Sponsored Post'],
     settings: { monthlyRevenueGoal: 20000, savingsPercentage: 40, profileSetupCompleted: true, userPersona: 'freelance', theme: { mode: 'light', darkFrom: '18:00', lightFrom: '06:00', asked: true }, ...settings },
     notif_settings: { enabled: false, pendingQueue: [] }, avatar_data_url: null, issuer_profile: null,
-  }, versions, subscription: { status: 'active', plan: 'pro_monthly', current_period_end: '2027-01-01T00:00:00Z' } } }));
+  }, versions, subscription: { status: 'active', plan: 'pro_monthly', current_period_end: '2099-01-01T00:00:00Z' } } }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/incomeExpense');
 }

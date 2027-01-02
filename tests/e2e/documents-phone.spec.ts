@@ -394,6 +394,8 @@ for (const path of ['/wht50', '/vault', '/invoice', '/receivables', '/calendar']
 });
 
 test('phones: ติดตามใบ 50 ทวิ shows one summary with a bar, a three-part switch and an attach button per job', async ({ page }) => {
+  // The page opens on this year, and the sample jobs were paid in October 2026.
+  await page.clock.setFixedTime(new Date('2026-11-21T10:00:00+07:00'));
   await open(page, '/wht50');
   await expect(page.getByRole('heading', { name: 'ติดตามใบ 50 ทวิ', level: 2 })).toBeVisible();
   await expect(page.getByTestId('wht-total')).toHaveText('฿1,350');

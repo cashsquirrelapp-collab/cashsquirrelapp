@@ -79,7 +79,7 @@ async function finance(page: Page) {
               subscription: {
                 status: 'active',
                 plan: 'pro_monthly',
-                current_period_end: '2027-01-01T00:00:00Z',
+                current_period_end: '2099-01-01T00:00:00Z',
               },
             },
     }),

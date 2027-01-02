@@ -50,7 +50,7 @@ test('refresh shows the branded skeleton until the account session is ready',asy
 test('new accounts are no longer asked the setup questions, and settings has no replay for them',async({page})=>{
  const newUser={...user,created_at:'2026-10-23T00:00:00Z'};
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user:newUser}}}));
- await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,settings:{...snapshot.settings,profileSetupCompleted:false}},versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,settings:{...snapshot.settings,profileSetupCompleted:false}},versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.goto('/');
  await expect(page.locator('#dashboard-top')).toBeVisible();
  await expect(page.getByRole('heading',{name:'คุณคือใคร?'})).toHaveCount(0);
@@ -61,14 +61,14 @@ test('new accounts are no longer asked the setup questions, and settings has no 
 test('accounts created before rollout are never prompted retroactively',async({page})=>{
  const existingUser={...user,created_at:'2026-09-22T23:59:59Z'};
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user:existingUser}}}));
- await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,settings:{...snapshot.settings,profileSetupCompleted:false}},versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,settings:{...snapshot.settings,profileSetupCompleted:false}},versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.goto('/');
  await expect(page.getByRole('heading',{name:'คุณคือใคร?'})).toHaveCount(0);
  await expect(page.locator('#dashboard-top')).toBeVisible();
 });
 test('retired duplicate finance tabs resolve to the current calendar and income pages',async({page})=>{
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.fulfill({json:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.fulfill({json:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.goto('/');
  const sidebar=page.locator('aside');
  await expect(sidebar.getByRole('button',{name:'ไทม์ไลน์ปฏิทินงาน'})).toHaveCount(0);
@@ -104,7 +104,7 @@ test('retired duplicate finance tabs resolve to the current calendar and income 
 test('credit report stays concise and hands collection work to receivables',async({page})=>{
  await asAdmin(page);
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.fulfill({json:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.fulfill({json:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.goto('/');
  const sidebar=page.locator('aside');
  await sidebar.getByRole('button',{name:'รายงาน',exact:true}).click();
@@ -122,7 +122,7 @@ test('login and all feature tabs render after separation without browser errors'
   if(request.method()==='POST') { expect(request.headers()['x-csrf-protection']).toBe('1');loggedIn=request.postDataJSON().action!=='logout'; }
   return route.fulfill({json:{session:loggedIn?{user}:null,user:loggedIn?user:null}});
  });
- await page.route('**/api/data*',route=>route.fulfill({json:route.request().method()==='POST'?{ok:true}:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.fulfill({json:route.request().method()==='POST'?{ok:true}:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.route('**/api/groups?*',route=>route.fulfill({json:{systemRole:'user',groups:[],invitations:[],total:0,page:0}}));
  await page.goto('/');
  // the bar's เข้าสู่ระบบ goes to /login (the start buttons open LINE since 2026-12-08); the method chooser comes first, then the email form
@@ -200,7 +200,7 @@ test('mobile login layout remains inside the viewport',async({page})=>{
 
 test('add-job sheet stays in the viewport and success feedback appears at the top',async({page})=>{
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.fulfill({json:route.request().method()==='POST'?{ok:true}:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.fulfill({json:route.request().method()==='POST'?{ok:true}:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.goto('/');
  await page.locator('aside').getByRole('button',{name:'งาน',exact:true}).click();
  await page.getByRole('button',{name:'เพิ่มงาน',exact:true}).first().click();
@@ -258,7 +258,7 @@ test('expense category อื่นๆ accepts and saves a custom category name'
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
  await page.route('**/api/data*',route=>{
   if(route.request().method()==='POST'){saved.push(...route.request().postDataJSON().changes);return route.fulfill({json:{ok:true}});}
-  return route.fulfill({json:{snapshot,versions,subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
+  return route.fulfill({json:{snapshot,versions,subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}});
  });
  await page.goto('/');
  await page.locator('aside').getByRole('button',{name:'รายจ่าย',exact:true}).click();
@@ -322,7 +322,7 @@ test('tax Excel export downloads after loading the spreadsheet writer on demand'
  await asAdmin(page);
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
  // Business answers given, so the tax questions do not open over the page.
- await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,settings:{...snapshot.settings,business:{version:'biz-v1',entity:'individual',vat:'no',work:'design',income:'own_business',pays:[],revenue:'under_1m',updated_at:'2026-12-01T00:00:00.000Z'}}},versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,settings:{...snapshot.settings,business:{version:'biz-v1',entity:'individual',vat:'no',work:'design',income:'own_business',pays:[],revenue:'under_1m',updated_at:'2026-12-01T00:00:00.000Z'}}},versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.goto('/');
  const sidebar=page.locator('aside');
  await sidebar.getByRole('button',{name:'ภาษี',exact:true}).click();
@@ -343,7 +343,7 @@ test('tax edits persist by year across switching years and reloading',async({pag
    }
    return route.fulfill({json:{ok:true}});
   }
-  return route.fulfill({json:{snapshot:{...snapshot,settings:storedSettings},versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}});
+  return route.fulfill({json:{snapshot:{...snapshot,settings:storedSettings},versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}});
  });
  await page.goto('/');
  await page.locator('aside').getByRole('button',{name:'ภาษี',exact:true}).click();
@@ -378,7 +378,7 @@ test('legacy invoice requires owner confirmation and is saved through versioned 
    saved.push(...route.request().postDataJSON().changes);
    return route.fulfill({json:{ok:true}});
   }
-  return route.fulfill({json:{snapshot,versions,subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
+  return route.fulfill({json:{snapshot,versions,subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}});
  });
  await page.goto('/');await expect(page.locator('#dashboard-top')).toBeVisible();
  const sidebar=page.locator('aside');
@@ -397,7 +397,7 @@ test('invoice preview and print render the shared A4 document and the editor off
  const profile={name:'Test issuer',address:'Bangkok',phone:'',email:'a@example.com',taxId:'1234567890123',bankName:'KBank',bankAccount:'012-3-45678-9',bankAccountName:'Test issuer'};
  const invoice={id:'tax-1',documentType:'receiptTaxInvoice',documentNo:'RTX-2569-001',createdDate:'2026-09-17',issuer:profile,client:{name:'<b>Client</b>',address:'Bangkok',phone:'',email:'',taxId:'0105560123456',branch:'สำนักงานใหญ่'},items:[{id:'i1',description:'Design work',unit:'งาน',quantity:2,price:1000,discount:100}],vatRate:7,whtRate:0,paymentMethod:'โอนเงิน'};
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,invoices:[invoice]},versions:{...versions,cashflow_invoices:{'tax-1':1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,invoices:[invoice]},versions:{...versions,cashflow_invoices:{'tax-1':1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.goto('/');await expect(page.locator('#dashboard-top')).toBeVisible();
  const sidebar=page.locator('aside');
  await sidebar.getByRole('button',{name:'เอกสาร',exact:true}).click();
@@ -451,7 +451,7 @@ test('document feature keeps its layout visible while document data loads',async
   if(route.request().method()!=='GET')return route.fulfill({json:{ok:true}});
   const isInitialAccountLoad=new URL(route.request().url()).searchParams.get('includeInvoices')==='0';
   if(!isInitialAccountLoad)await invoiceGate;
-  await route.fulfill({json:{snapshot,versions,subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
+  await route.fulfill({json:{snapshot,versions,subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}});
  });
  await page.goto('/');
  await expect(page.locator('#dashboard-top')).toBeVisible();
@@ -470,7 +470,7 @@ test('document tabs stay on the chosen type even when it has no documents, and s
  const profile={name:'Test issuer',address:'Bangkok',phone:'',email:'a@example.com',taxId:'1234567890123'};
  const quote={id:'qt-1',documentType:'quotation',documentNo:'QT-2569-001',createdDate:'2026-09-17',issuer:profile,client:{name:'Client A',address:'',phone:'',email:'',taxId:''},items:[{id:'i1',description:'Design',quantity:1,price:6790}],vatRate:0,whtRate:0};
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,invoices:[quote]},versions:{...versions,cashflow_invoices:{'qt-1':1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,invoices:[quote]},versions:{...versions,cashflow_invoices:{'qt-1':1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}}));
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/');await expect(page.locator('#dashboard-top')).toBeVisible();
  const sidebar=page.locator('aside');
@@ -510,7 +510,7 @@ test('uploaded logo and signature are saved to the profile and appear on existin
    if(issuerChange)profile=issuerChange.data;
    return route.fulfill({json:{ok:true}});
   }
-  return route.fulfill({json:{snapshot:{...snapshot,invoices:[invoice],issuer_profile:profile},versions:{...versions,cashflow_invoices:{'old-1':1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
+  return route.fulfill({json:{snapshot:{...snapshot,invoices:[invoice],issuer_profile:profile},versions:{...versions,cashflow_invoices:{'old-1':1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}});
  });
  await page.goto('/');await expect(page.locator('#dashboard-top')).toBeVisible();
  const sidebar=page.locator('aside');
@@ -561,7 +561,7 @@ test('quick-pay payment dialog is clickable on top of the quick-pay list, not hi
  const saved:any[]=[];
  await page.route('**/api/data*',async route=>{
   if(route.request().method()==='POST'){saved.push(...route.request().postDataJSON().changes);return route.fulfill({json:{ok:true}});}
-  return route.fulfill({json:{snapshot:{...snapshot,jobs:[partialJob]},versions:{...versions,cashflow_jobs:{'partial-job':1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
+  return route.fulfill({json:{snapshot:{...snapshot,jobs:[partialJob]},versions:{...versions,cashflow_jobs:{'partial-job':1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}});
  });
  await page.route('**/api/groups?*',route=>route.fulfill({json:{systemRole:'user',groups:[],invitations:[],total:0,page:0}}));
  await page.goto('/');await expect(page.locator('#dashboard-top')).toBeVisible();
@@ -607,7 +607,7 @@ test('account switching cannot reuse the previous account invoice working copy',
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user:switched?second:user}}}));
  await page.route('**/api/data*',route=>{
   const owner=route.request().headers()['x-account-id'];
-  return route.fulfill({json:{snapshot:{...snapshot,invoices:owner===user.id?[invoice]:[]},versions:{...versions,cashflow_invoices:owner===user.id?{'private-a':1}:{}},subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}});
+  return route.fulfill({json:{snapshot:{...snapshot,invoices:owner===user.id?[invoice]:[]},versions:{...versions,cashflow_invoices:owner===user.id?{'private-a':1}:{}},subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}});
  });
  await page.goto('/');await expect(page.locator('#dashboard-top')).toBeVisible();
  const sidebar=page.locator('aside');await sidebar.getByRole('button',{name:'เอกสาร',exact:true}).click();
@@ -620,7 +620,7 @@ test('account switching cannot reuse the previous account invoice working copy',
 test('a protected API 401 immediately removes private views without waiting for the session timer',async({page})=>{
  let denied=false;
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>denied?route.fulfill({status:401,json:{error:'Session expired'}}):route.fulfill({json:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>denied?route.fulfill({status:401,json:{error:'Session expired'}}):route.fulfill({json:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.goto('/');await expect(page.locator('#dashboard-top')).toBeVisible();
  denied=true;const sidebar=page.locator('aside');
  await expect(page.getByTestId('auth-method-chooser')).toBeVisible();await expect(page.locator('#main-content')).toHaveCount(0);
@@ -633,7 +633,7 @@ test('settings overview shows current values and opens each setting on its own p
  const saved:any[]=[];
  await page.route('**/api/data*',async route=>{
   if(route.request().method()==='POST'){saved.push(...route.request().postDataJSON().changes);return route.fulfill({json:{ok:true}});}
-  return route.fulfill({json:{snapshot:{...snapshot,settings:{...snapshot.settings,monthlyExpense:12000,fixedExpenseItems:[{id:'rent',name:'ค่าห้อง',amount:12000}],monthlyRevenueGoal:25000}},versions,subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
+  return route.fulfill({json:{snapshot:{...snapshot,settings:{...snapshot.settings,monthlyExpense:12000,fixedExpenseItems:[{id:'rent',name:'ค่าห้อง',amount:12000}],monthlyRevenueGoal:25000}},versions,subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}});
  });
  await page.goto('/');await expect(page.locator('#dashboard-top')).toBeVisible();
  const sidebar=page.locator('aside');
@@ -687,7 +687,7 @@ test('a job can be paid in full while still in progress and keeps its payment da
  const saved:any[]=[];
  await page.route('**/api/data*',async route=>{
   if(route.request().method()==='POST'){saved.push(...route.request().postDataJSON().changes);return route.fulfill({json:{ok:true}});}
-  return route.fulfill({json:{snapshot:{...snapshot,jobs:[wip]},versions:{...versions,cashflow_jobs:{'wip-job':1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
+  return route.fulfill({json:{snapshot:{...snapshot,jobs:[wip]},versions:{...versions,cashflow_jobs:{'wip-job':1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}});
  });
  await page.goto('/');await expect(page.locator('#dashboard-top')).toBeVisible();
  await page.locator('aside').getByRole('button',{name:'งาน',exact:true}).click();
@@ -726,7 +726,7 @@ test('phone: a paid job closes by itself and its stage pill switches it back and
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
  await page.route('**/api/data*',async route=>{
   if(route.request().method()==='POST'){saved.push(...route.request().postDataJSON().changes);return route.fulfill({json:{ok:true}});}
-  return route.fulfill({json:{snapshot:{...snapshot,jobs:[wip]},versions:{...versions,cashflow_jobs:{'wip-phone':1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
+  return route.fulfill({json:{snapshot:{...snapshot,jobs:[wip]},versions:{...versions,cashflow_jobs:{'wip-phone':1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}});
  });
  await page.goto('/jobs');
  const card=page.locator('[data-job-id="wip-phone"]');
@@ -749,7 +749,7 @@ test('calendar shows how much money the open month brings in, matching the timel
  const paid={id:'paid',name:'งานรับแล้ว',value:5000,received:5000,pending:0,client:'ลูกค้า A',type:'Sponsored Post',status:'done',paymentStatus:'paid',creditTerm:0,note:'',postDate:`${ym}-01`,payDate:`${ym}-02`,isPosted:true};
  const waiting={id:'wait',name:'งานรอรับ',value:3000,received:0,pending:3000,client:'ลูกค้า B',type:'Sponsored Post',status:'pending',paymentStatus:'unpaid',creditTerm:0,note:'',postDate:`${ym}-28`,payDate:`${ym}-28`,isPosted:true};
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,jobs:[paid,waiting]},versions:{...versions,cashflow_jobs:{paid:1,wait:1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,jobs:[paid,waiting]},versions:{...versions,cashflow_jobs:{paid:1,wait:1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}}));
  // A job due on the 28th is overdue from the 29th, and the app then shows its once-a-day overdue alert 1.5 s after
  // loading, over whatever the test is pressing. That alert is not what this test is about: today's check counts as done.
  await page.addInitScript(email=>{const d=new Date().toISOString().split('T')[0];sessionStorage.setItem(`cashflow_queue_checked_${email}_${d}`,'1');},user.email);
@@ -770,7 +770,7 @@ test('marking work as done previews the expected payment date with the same calc
  const saved:any[]=[];
  await page.route('**/api/data*',async route=>{
   if(route.request().method()==='POST'){saved.push(...route.request().postDataJSON().changes);return route.fulfill({json:{ok:true}});}
-  return route.fulfill({json:{snapshot:{...snapshot,jobs:[wip]},versions:{...versions,cashflow_jobs:{wip2:1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
+  return route.fulfill({json:{snapshot:{...snapshot,jobs:[wip]},versions:{...versions,cashflow_jobs:{wip2:1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}});
  });
  await page.goto('/');await expect(page.locator('#dashboard-top')).toBeVisible();
  await page.locator('aside').getByRole('button',{name:'งาน',exact:true}).click();
@@ -813,7 +813,7 @@ test('documents use the available preview width and remain fullscreen expandable
  const quote={id:'qt-r',documentType:'quotation',documentNo:'QT-2569-009',createdDate:'2026-09-17',issuer:profile,client:{name:'Client R',address:'',phone:'',email:'',taxId:''},items:[{id:'i1',description:'Design',quantity:1,price:6790}],vatRate:0,whtRate:0};
  await page.setViewportSize({width:1280,height:720});
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,invoices:[quote]},versions:{...versions,cashflow_invoices:{'qt-r':1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,invoices:[quote]},versions:{...versions,cashflow_invoices:{'qt-r':1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.goto('/invoice?type=quotation');
  const view=page.getByTestId('document-view');
  await expect(view).toBeVisible();
@@ -845,7 +845,7 @@ test('document vault: files are listed, uploaded to a job, and a paid job with w
  let files:any[]=[{id:'f0000000-0000-4000-8000-000000000001',kind:'contract',jobId:null,jobName:null,client:null,fileName:'PO_BrandA.pdf',mimeType:'application/pdf',sizeBytes:4000,createdAt:'2026-10-01T00:00:00Z'}];
  const uploads:any[]=[];
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,jobs:[wht]},versions:{...versions,cashflow_jobs:{'wht-job':1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,jobs:[wht]},versions:{...versions,cashflow_jobs:{'wht-job':1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.route('**/api/vault',route=>route.fulfill({json:{files}}));
  await page.route('**/api/vault-upload',route=>{
   const meta=JSON.parse(decodeURIComponent(route.request().headers()['x-vault-meta']));uploads.push(meta);
@@ -897,7 +897,7 @@ test('document vault: files dropped on the page or the upload dialog are added w
  let files:any[]=[];
  const uploads:any[]=[];
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot,versions,subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot,versions,subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.route('**/api/vault',route=>route.fulfill({json:{files}}));
  await page.route('**/api/vault-upload',route=>{
   const meta=JSON.parse(decodeURIComponent(route.request().headers()['x-vault-meta']));uploads.push(meta);
@@ -935,7 +935,7 @@ test('expense slips: attach a slip from the expense, then the vault ZIP sorts fi
  let files:any[]=[{id:'f0000000-0000-4000-8000-000000000301',kind:'wht50',jobId:'job-1',jobName:'โปรเจคครีมกันแดดสีจันทร์',client:'Brand A',fileName:'50Tawi.pdf',mimeType:'application/pdf',sizeBytes:10,createdAt:'2026-10-01T00:00:00Z'}];
  const uploads:any[]=[];
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,expenses:[expense]},versions:{...versions,cashflow_expenses:{'exp-1':1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,expenses:[expense]},versions:{...versions,cashflow_expenses:{'exp-1':1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.route('**/api/vault',route=>route.fulfill({json:{files}}));
  await page.route('**/api/vault-file*',route=>route.fulfill({body:Buffer.from('%PDF-1.7 x'),contentType:'application/pdf'}));
  await page.route('**/api/vault-upload',route=>{
@@ -983,7 +983,7 @@ test('expense slip menu stays clickable above the detail drawer and deletes only
  ];
  const deleted:string[]=[];
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,expenses:[expense]},versions:{...versions,cashflow_expenses:{[expense.id]:1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,expenses:[expense]},versions:{...versions,cashflow_expenses:{[expense.id]:1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.route('**/api/vault',route=>{
   if(route.request().method()==='POST'){
    const body=route.request().postDataJSON();
@@ -1016,7 +1016,7 @@ test('a job pressed on the timeline opens its page over it, and its edit button 
  const now=new Date();const ym=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
  const job={id:'knife',name:'มีดโกนหนวด',value:2000,whtRate:3,whtAmount:60,received:0,pending:1940,client:'Brand A',type:'Sponsored Post',status:'pending',paymentStatus:'unpaid',creditTerm:30,note:'',postDate:`${ym}-01`,payDate:`${ym}-28`,isPosted:true};
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,jobs:[job]},versions:{...versions,cashflow_jobs:{knife:1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,jobs:[job]},versions:{...versions,cashflow_jobs:{knife:1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}}));
  // A job due on the 28th is overdue from the 29th, and the app then shows its once-a-day overdue alert 1.5 s after
  // loading, over whatever the test is pressing. That alert is not what this test is about: today's check counts as done.
  await page.addInitScript(email=>{const d=new Date().toISOString().split('T')[0];sessionStorage.setItem(`cashflow_queue_checked_${email}_${d}`,'1');},user.email);
@@ -1041,7 +1041,7 @@ test('opening a job from the timeline lands on it in Jobs with an orange frame, 
  const target={id:'later',name:'งานเดือนหน้าๆ',value:5000,received:0,pending:5000,client:'Brand Z',type:'Sponsored Post',status:'pending',paymentStatus:'unpaid',creditTerm:0,note:'',postDate:`${ym}-10`,payDate:`${ym}-10`,isPosted:true};
  const others=Array.from({length:14},(_,i)=>({...target,id:`o${i}`,name:`งานอื่น ${i}`,postDate:`${ym}-0${(i%9)+1}`,payDate:`${ym}-0${(i%9)+1}`}));
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,jobs:[...others,target]},versions:{...versions,cashflow_jobs:Object.fromEntries([...others,target].map(j=>[j.id,1]))},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,jobs:[...others,target]},versions:{...versions,cashflow_jobs:Object.fromEntries([...others,target].map(j=>[j.id,1]))},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.goto(`/calendar?view=timeline`);
  await page.getByRole('button',{name:'เดือนถัดไป'}).click();await page.getByRole('button',{name:'เดือนถัดไป'}).click();await page.getByRole('button',{name:'เดือนถัดไป'}).click();
  await page.locator('#main-content').getByRole('button',{name:/งานเดือนหน้าๆ/}).click();
@@ -1056,7 +1056,7 @@ test('a job clicked in the calendar day list opens its page; ดูในหน�
  const target={id:'durian',name:'Durian Charlene',value:4000,received:0,pending:4000,client:'Brand D',type:'Sponsored Post',status:'pending',paymentStatus:'unpaid',creditTerm:21,note:'',postDate:today,payDate:today,isPosted:true};
  const others=Array.from({length:14},(_,i)=>({...target,id:`c${i}`,name:`งานอื่น ${i}`,payDate:today,postDate:today}));
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,jobs:[target,...others]},versions:{...versions,cashflow_jobs:Object.fromEntries([target,...others].map(j=>[j.id,1]))},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,jobs:[target,...others]},versions:{...versions,cashflow_jobs:Object.fromEntries([target,...others].map(j=>[j.id,1]))},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.goto('/calendar?view=calendar');
  await page.locator('#main-content').getByRole('button',{name:/ครบกำหนดชำระ.*Durian Charlene/}).last().click();
  await page.getByTestId('calendar-job-peek').getByRole('button',{name:'ดูในหน้างาน'}).click();
@@ -1069,7 +1069,7 @@ test('jobs with withholding tax list their price, with what arrives after the de
  const t=new Date();const today=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
  const job={id:'sak',name:'ผลิตภัณฑ์ Sak A',value:2500,whtRate:3,whtAmount:75,received:0,pending:2425,client:'jammie',type:'Sponsored Post',status:'pending',paymentStatus:'unpaid',creditTerm:0,note:'',postDate:today,payDate:today,isPosted:true};
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,jobs:[job]},versions:{...versions,cashflow_jobs:{sak:1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.request().method()==='POST'?route.fulfill({json:{ok:true}}):route.fulfill({json:{snapshot:{...snapshot,jobs:[job]},versions:{...versions,cashflow_jobs:{sak:1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.goto('/jobs');
  const row=page.locator('[data-job-id="sak"]:visible');
  await expect(row).toContainText('฿2,500');
@@ -1080,7 +1080,7 @@ test('a document with withholding tax highlights the net amount to transfer, and
  const profile={name:'Test issuer',address:'Bangkok',phone:'',email:'a@example.com',taxId:'1234567890123'};
  const inv={id:'inv-w',documentType:'invoice',documentNo:'INV-2569-002',createdDate:'2026-10-08',dueDate:'2026-10-16',issuer:profile,client:{name:'IzaBelle',address:'',phone:'',email:'',taxId:''},items:[{id:'i1',description:'DNA Protein',quantity:1,price:5500}],vatRate:0,whtRate:3,note:''};
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,invoices:[inv]},versions:{...versions,cashflow_invoices:{'inv-w':1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,invoices:[inv]},versions:{...versions,cashflow_invoices:{'inv-w':1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.goto('/invoice?type=invoice');
  const doc=page.getByTestId('document-view').getByTestId('document-preview');
  await expect(doc.locator('.da4-totalbox')).toContainText('ยอดชำระสุทธิ');
@@ -1101,7 +1101,7 @@ test('กำไรสุทธิ opens the monthly statement without the curren
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
  await page.route('**/api/data*',async route=>{
   if(route.request().method()==='POST') return route.fulfill({json:{ok:true}});
-  return route.fulfill({json:{snapshot:{...snapshot,jobs:[job,waiting],expenses,goals:[goal],settings:{...snapshot.settings,monthlyExpense:12000,fixedExpenseItems:[{id:'old-cost',name:'ค่าใช้จ่ายเดิม',amount:12000}]}},versions:{...versions,cashflow_jobs:{paid:1,wait:1},cashflow_expenses:{e1:1,e2:1,e3:1},cashflow_goals:{g1:1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'}}});
+  return route.fulfill({json:{snapshot:{...snapshot,jobs:[job,waiting],expenses,goals:[goal],settings:{...snapshot.settings,monthlyExpense:12000,fixedExpenseItems:[{id:'old-cost',name:'ค่าใช้จ่ายเดิม',amount:12000}]}},versions:{...versions,cashflow_jobs:{paid:1,wait:1},cashflow_expenses:{e1:1,e2:1,e3:1},cashflow_goals:{g1:1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'}}});
  });
  await page.goto('/');
  await expect(page.locator('#main-content').getByRole('button',{name:'เพิ่มงาน',exact:true})).toHaveCount(0);
@@ -1197,7 +1197,7 @@ test('landing on a phone: the page stays inside the screen from top to bottom',a
 test('mobile shell: top bar, bottom bar with the squirrel add button, tools screen, instant theme switch',async({page})=>{
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.request().method()==='GET'?route.fulfill({json:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}):route.fulfill({json:{ok:true}}));
+ await page.route('**/api/data*',route=>route.request().method()==='GET'?route.fulfill({json:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}}):route.fulfill({json:{ok:true}}));
  await page.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){localStorage.setItem('cashflow_dark_mode','false');sessionStorage.setItem('seeded','1');}});
  await page.setViewportSize({width:390,height:844});
  await page.goto('/');
@@ -1267,7 +1267,7 @@ test('mobile shell: top bar, bottom bar with the squirrel add button, tools scre
 
 test('desktop keeps its own layout: no mobile bars at 1365px',async({page})=>{
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.fulfill({json:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.fulfill({json:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}}));
  await page.goto('/');
  await expect(page.locator('aside.app-sidebar')).toBeVisible();
  await expect(page.getByRole('navigation',{name:'เมนูหลัก'})).toHaveCount(0);
@@ -1278,7 +1278,7 @@ test('mobile overview and add-job sheet follow the design and stay wired to the 
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  const saved:string[]=[];
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>{if(route.request().method()==='GET')return route.fulfill({json:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}});saved.push(route.request().postData()||'');return route.fulfill({json:{ok:true,versions}});});
+ await page.route('**/api/data*',route=>{if(route.request().method()==='GET')return route.fulfill({json:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}});saved.push(route.request().postData()||'');return route.fulfill({json:{ok:true,versions}});});
  await page.setViewportSize({width:390,height:844});
  await page.goto('/');
  const nav=page.getByRole('navigation',{name:'เมนูหลัก'});
@@ -1365,7 +1365,7 @@ test('mobile overview and add-job sheet follow the design and stay wired to the 
 
 test('tablets keep the layout they had: drawer and floating menu, no mobile design (iPad portrait 768 and iPad mini 744)',async({page})=>{
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.fulfill({json:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}));
+ await page.route('**/api/data*',route=>route.fulfill({json:{snapshot,versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}}));
  for(const width of [744,768,1023]){
   await page.setViewportSize({width,height:1024});
   await page.goto('/');
@@ -1397,7 +1397,7 @@ test('mobile jobs and receivables follow the design; every job action is still r
   job('wip','งานกำลังทำ',{value:6000,pending:6000,isPosted:false,postDate:day(5),payDate:null}),
   job('closed','งานปิดแล้ว',{value:15000,received:15000,pending:0,status:'done',paymentStatus:'paid'}),
  ];
- await page.route('**/api/data*',route=>route.request().method()==='GET'?route.fulfill({json:{snapshot:{...snapshot,jobs,goals:[{id:'goal-1',name:'กล้องตัวใหม่',type:'buy',target:50000,current:12000,deadline:'',emoji:'',icon:'target',bg:'#FFF1E8',acc:'#C24A16',allocatedPercentage:30,history:[]}]},versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}):route.fulfill({json:{ok:true,versions}}));
+ await page.route('**/api/data*',route=>route.request().method()==='GET'?route.fulfill({json:{snapshot:{...snapshot,jobs,goals:[{id:'goal-1',name:'กล้องตัวใหม่',type:'buy',target:50000,current:12000,deadline:'',emoji:'',icon:'target',bg:'#FFF1E8',acc:'#C24A16',allocatedPercentage:30,history:[]}]},versions,subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}}):route.fulfill({json:{ok:true,versions}}));
  // the app's own once-a-day overdue prompt is not what this test is about
  await page.addInitScript(email=>{const d=new Date().toISOString().split('T')[0];sessionStorage.setItem(`cashflow_queue_checked_${email}_${d}`,'1');},user.email);
  await page.setViewportSize({width:390,height:844});
@@ -1519,7 +1519,7 @@ test('phone overview: the header figures match the statements, and ยอดเ�
  const expenses=[{id:'e1',name:'ค่าเดินทาง',category:'Other',amount:600,date:today}];
  await page.addInitScript(email=>{const d=new Date().toISOString().split('T')[0];sessionStorage.setItem(`cashflow_queue_checked_${email}_${d}`,'1');},user.email);
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.request().method()==='GET'?route.fulfill({json:{snapshot:{...snapshot,jobs:[job],expenses,settings:{...snapshot.settings,monthlyExpense:12000,fixedExpenseItems:[{id:'rent',name:'ค่าห้อง',amount:12000}]}},versions:{...versions,cashflow_jobs:{paid:1},cashflow_expenses:{e1:1}},subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}):route.fulfill({json:{ok:true,versions}}));
+ await page.route('**/api/data*',route=>route.request().method()==='GET'?route.fulfill({json:{snapshot:{...snapshot,jobs:[job],expenses,settings:{...snapshot.settings,monthlyExpense:12000,fixedExpenseItems:[{id:'rent',name:'ค่าห้อง',amount:12000}]}},versions:{...versions,cashflow_jobs:{paid:1},cashflow_expenses:{e1:1}},subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}}):route.fulfill({json:{ok:true,versions}}));
  await page.setViewportSize({width:390,height:844});
  await page.goto('/');
  await page.getByRole('navigation',{name:'เมนูหลัก'}).getByRole('button',{name:'การเงิน',exact:true}).click();
@@ -1545,7 +1545,7 @@ test('saving says it once: a reminder is told in the toast, the saved job lights
  const jobs=[job('a','งานตัวอย่าง ก'),job('b','งานตัวอย่าง ข'),job('c','งานตัวอย่าง ค')];
  await page.addInitScript(email=>{const d=new Date().toISOString().split('T')[0];sessionStorage.setItem(`cashflow_queue_checked_${email}_${d}`,'1');},user.email);
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.request().method()==='GET'?route.fulfill({json:{snapshot:{...snapshot,jobs},versions:{...versions,cashflow_jobs:{a:1,b:1,c:1}},subscription:{status:'active',plan:'pro_monthly',current_period_end:'2027-01-01T00:00:00Z'}}}):route.fulfill({json:{ok:true,versions}}));
+ await page.route('**/api/data*',route=>route.request().method()==='GET'?route.fulfill({json:{snapshot:{...snapshot,jobs},versions:{...versions,cashflow_jobs:{a:1,b:1,c:1}},subscription:{status:'active',plan:'pro_monthly',current_period_end:'2099-01-01T00:00:00Z'}}}):route.fulfill({json:{ok:true,versions}}));
  // phone: setting a reminder shows one toast that names the date, and no dialog to dismiss
  await page.setViewportSize({width:390,height:844});
  await page.goto('/receivables');
@@ -1622,7 +1622,7 @@ test('Pro documents carry no credit line and no counter',async({page})=>{
  const profile={name:'ร้านตัวอย่าง',address:'Bangkok',phone:'',email:'shop@example.com',taxId:'',bankName:'',bankAccount:'',bankAccountName:''};
  const invoice={id:'inv-pro',documentType:'invoice',documentNo:'INV-2569-002',createdDate:'2026-10-15',issuer:profile,client:{name:'ลูกค้าตัวอย่าง',address:'Bangkok',phone:'',email:'',taxId:''},items:[{id:'i1',description:'งานตัวอย่าง',quantity:1,price:1000}],vatRate:0,whtRate:0};
  await page.route('**/api/auth',route=>route.fulfill({json:{session:{user}}}));
- await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,invoices:[invoice]},versions:{...versions,cashflow_invoices:{'inv-pro':1}},subscription:{status:'active',current_period_end:'2027-01-01T00:00:00Z'},document_quota:null}}));
+ await page.route('**/api/data*',route=>route.fulfill({json:{snapshot:{...snapshot,invoices:[invoice]},versions:{...versions,cashflow_invoices:{'inv-pro':1}},subscription:{status:'active',current_period_end:'2099-01-01T00:00:00Z'},document_quota:null}}));
  await page.goto('/invoice?type=invoice');
  await expect(page.getByTestId('document-view')).toBeVisible();
  await expect(page.getByTestId('document-view').locator('.da4-page').first()).toBeVisible();
