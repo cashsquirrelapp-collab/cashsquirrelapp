@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type Stripe from 'stripe';
-import { PRO_PERIODS, proPricing } from '../shared/proPricing.js';
+import { PRO_PERIODS, proPricing, type ProPeriod } from '../shared/proPricing.js';
 const PRO_PRICING = proPricing();
 import { buildPrepaidCheckout, prepaidMetadata, validatedPrepaidPayment, validPrepaidPrice,
   prepaidLookup, PREPAID_OFFER, type PrepaidOrder } from '../backend/src/services/prepaidPlans.js';
-const order = (period: PrepaidOrder['period']='month', method: PrepaidOrder['method']='card'): PrepaidOrder => ({
+const order = (period: ProPeriod='month', method: PrepaidOrder['method']='card'): PrepaidOrder => ({
   id:'order1',user_id:'11111111-1111-4111-8111-111111111111',period,method,
   months:PRO_PRICING[period].months,amount:PRO_PRICING[period].total*100,price_id:'price1',livemode:false,
   customer_id:'cus1',session_id:'cs1',checkout_url:null,request:null,status:'open',expires_at:'2026-10-20T16:00:00Z',

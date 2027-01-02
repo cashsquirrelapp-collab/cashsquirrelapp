@@ -4,7 +4,7 @@ import type Stripe from 'stripe';
 import { planReprice, PRICE_MOMENTS } from '../scripts/stripe-reprice';
 import { PREPAID_OFFER, prepaidLookup, validPrepaidPrice } from '../backend/src/services/prepaidPlans';
 import { recurringLookup, recurringProductId, validRecurringPrice } from '../backend/src/services/cardPlans';
-import { PRO_MONTH_REGULAR_FROM, proPricing } from '../shared/proPricing';
+import { PRO_MONTH_REGULAR_FROM, proPricing, type ProPeriod } from '../shared/proPricing';
 
 // The owner's repricing (2026-10-25: the card fee on the customer; ฿188 a month from 1 Dec 2569, ฿271 until the 2026-11-15
 // plan): the script plans the
@@ -44,8 +44,8 @@ test('the plan: today\'s keys at the fee prices, and new keys for ฿188 a month
   for (const row of plan.filter(item => item.action === 'create')) {
     const at = row.at;
     const price = created(row);
-    assert.equal(row.kind === 'one_time' ? validPrepaidPrice(price, row.period, false, at) : validRecurringPrice(price, row.period, false, at), true, row.lookupKey);
-    assert.equal(price.unit_amount, proPricing(at)[row.period].total * 100);
+    assert.equal(row.kind === 'one_time' ? validPrepaidPrice(price, row.period, false, at) : validRecurringPrice(price, row.period as ProPeriod, false, at), true, row.lookupKey);
+    assert.equal(price.unit_amount, proPricing(at)[row.period as ProPeriod].total * 100);
   }
   // Already at today's prices (the owner ran it on 25 Oct): only 3 months and the two December prices are new.
   const before = [oneTime('month', 177, 1), oneTime('halfYear', 895, 6), oneTime('year', 1562, 12), recurring('month', 177, 1), recurring('year', 1562, 12)];

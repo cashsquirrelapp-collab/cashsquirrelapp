@@ -1,5 +1,8 @@
 import { CARD_CONSENT_VERSION } from '../../../shared/cardConsent.js';
 import { isPaidTier, type PaidTier } from '../../../shared/plans.js';
+import { LICENCE_TIER } from '../../../shared/salesSystem.js';
+import { type OrderTier } from '../services/prepaidPlans.js';
+import { hasWebLicence, salesLockOn } from '../services/licence.js';
 import { freeMonthlyTokens } from '../services/lineFirst.js';
 import { closeLeftBehindSubscriptions, refreshCardRenewalCopy, resumeAutoRenewal, stopAutoRenewal, syncFailureReason } from '../services/cardRenewals.js';
 import { directQrImage, directQrStatus } from '../services/directPromptPay.js';
@@ -79,7 +82,10 @@ export default withGuard(async (req, res) => {
       // Read only authoritative database state; a success query string never grants access.
       // free_monthly_tokens: what an account without a paid plan gets from เลขา each month (services/lineFirst.ts; 0 = off),
       // so the plans page and Settings can say so.
-      res.json({ checkout_ready: prepaidEnabled() && row?.plan !== 'admin_revoked', free_monthly_tokens: freeMonthlyTokens(), subscription: row ? {
+      // licence: paid once already (ซื้อขาด, or any plan); what the app waits for after ซื้อขาด is paid. null: could
+      // not be read now, and the app keeps what it knew.
+      const licence = await hasWebLicence(user.id).catch(() => null);
+      res.json({ licence, sales_lock: salesLockOn(), checkout_ready: prepaidEnabled() && row?.plan !== 'admin_revoked', free_monthly_tokens: freeMonthlyTokens(), subscription: row ? {
         status: row.status, plan: row.plan, current_period_end: row.current_period_end,
         cancel_at_period_end: row.cancel_at_period_end, stripe_status: row.stripe_subscription_status,
         has_subscription: Boolean(row.stripe_subscription_id), managed: Boolean(row.stripe_customer_id),
@@ -122,8 +128,9 @@ export default withGuard(async (req, res) => {
     const allowed = new Set(['action','period','autoRenew','saveCard','consentVersion','tier']);
     if (Object.keys(req.body).some(key => !allowed.has(key))) throw new HttpError(400, 'Invalid checkout fields');
     // Which plan (owner, 2026-11-15: Free / Plus / Pro); none means Pro, as every page before Plus sends.
-    if ('tier' in req.body && !isPaidTier(req.body.tier)) throw new HttpError(400, 'Invalid plan');
-    const tier: PaidTier = req.body.tier === 'plus' ? 'plus' : 'pro';
+    // 'web' is ซื้อขาด (owner, 2027-01-02: shared/salesSystem.ts).
+    if ('tier' in req.body && !isPaidTier(req.body.tier) && req.body.tier !== LICENCE_TIER) throw new HttpError(400, 'Invalid plan');
+    const tier: OrderTier = req.body.tier === 'plus' || req.body.tier === LICENCE_TIER ? req.body.tier : 'pro';
     if (row?.plan === 'admin_revoked') throw new HttpError(403, 'บัญชีนี้ถูกแบน Pro กรุณาติดต่อแอดมินเพื่อปลดแบน', 'PRO_BANNED');
     const customCard = req.body.action === 'checkout' && process.env.KRAROK_CUSTOM_CARD_ENABLED === 'true';
     if (req.body.action === 'promptpay_checkout' && ['autoRenew','saveCard','consentVersion'].some(key => key in req.body)) throw new HttpError(400, 'Invalid QR options');

@@ -9,7 +9,8 @@ export async function loadMemberPayments(): Promise<MemberPayment[]> {
   const db = getSupabaseAdmin();
   const livemode = configuredStripeLivemode();
   const [orders, cycles] = await Promise.all([
-    db.from('cashflow_prepaid_orders').select('user_id,tier,paid_at').eq('status', 'paid').eq('livemode', livemode).not('paid_at', 'is', null).limit(10000),
+    // ซื้อขาด (tier 'web', shared/salesSystem.ts) is not a plan: its buyers have no member number.
+    db.from('cashflow_prepaid_orders').select('user_id,tier,paid_at').eq('status', 'paid').in('tier', ['pro', 'plus']).eq('livemode', livemode).not('paid_at', 'is', null).limit(10000),
     db.from('cashflow_card_cycles').select('user_id,period_start,refunded,order:cashflow_prepaid_orders!inner(tier,livemode)')
       .eq('refunded', false).eq('cashflow_prepaid_orders.livemode', livemode).limit(10000),
   ]);

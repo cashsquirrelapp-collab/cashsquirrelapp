@@ -8,10 +8,10 @@ export type ReadinessState = 'ok' | 'problem' | 'unknown';
 
 export interface ReadinessPrice {
   kind: 'one_time' | 'recurring';
-  /** Which plan's price (Plus since 2026-11-15). */
-  tier: 'plus' | 'pro';
-  period: ProPeriod;
-  /** The Bangkok day this price is sold from: today's prices, or the regular monthly price from 2026-12-01. */
+  /** Which plan's price (Plus since 2026-11-15), or ซื้อขาด's ('web', 2027-01-02: shared/salesSystem.ts). */
+  tier: 'plus' | 'pro' | 'web';
+  period: ProPeriod | 'once';
+  /** The Bangkok day this price is sold from: today's prices, or the next one's (ซื้อขาด ฿99 from 2027-01-11). */
   from: string;
   /** Sold only from a later day: needed by then, not for paying today. */
   later: boolean;
@@ -29,7 +29,7 @@ export interface PaymentReadiness {
   checkedAt: string;
   /** ready: card and QR work now · blocked: something below stops payments · unknown: a part could not be read. */
   status: 'ready' | 'blocked' | 'unknown';
-  /** The prices for 1 Dec 2569 exist as well; null once that day has come (they are then today's prices). */
+  /** The next day's price exists as well (ซื้อขาด ฿99 from 11 Jan 2570); null when no later price is planned. */
   nextPriceReady: boolean | null;
   server: { state: ReadinessState; prepaid: boolean; publishableKey: boolean };
   methods: { state: ReadinessState; card: boolean; promptpay: boolean; extra: string[]; permission?: string };

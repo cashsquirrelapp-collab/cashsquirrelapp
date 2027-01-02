@@ -8,8 +8,9 @@ import type { PaymentReadiness, ReadinessPrice, ReadinessState } from '../../../
 import { trustedOrigins } from '../config/env.js';
 import { HttpError } from '../http/guard.js';
 import { inspectPaymentMethods, prepaidEnabled } from './prepaidBilling.js';
-import { planPlusPrices, planReprice, priceMomentsFrom, type PlannedPrice } from './stripeCatalog.js';
-import { plusOnSale, plusProductId } from './prepaidPlans.js';
+import { LICENCE_TIER, LOCK_FROM } from '../../../shared/salesSystem.js';
+import { planLicencePrices, planPlusPrices, planReprice, priceMomentsFrom, type PlannedPrice, type PriceReader } from './stripeCatalog.js';
+import { licenceProductId, plusOnSale, plusProductId, type OrderTier } from './prepaidPlans.js';
 import { STRIPE_PAYMENT_EVENTS, STRIPE_WEBHOOK_EVENTS } from './stripeWebhookEvents.js';
 
 type StripeReader = Pick<Stripe, 'prices' | 'paymentMethodConfigurations' | 'webhookEndpoints'>;
@@ -24,9 +25,19 @@ async function attempt<T>(read: () => Promise<T>, permission: string): Promise<{
   catch (error) { return permissionDenied(error) ? { permission } : {}; }
 }
 
+/** The day the next price starts being charged: ซื้อขาด's regular price on 11 Jan 2570 (and, before, Pro's on 1 Dec 2569). */
+const nextPriceFrom = (now: number) => (now < PRO_MONTH_REGULAR_FROM ? PRO_MONTH_REGULAR_FROM : now < LOCK_FROM ? LOCK_FROM : null);
+/** Everything on sale: Pro's month, ซื้อขาด, and Plus only where it is switched on. */
+const planAll = async (stripe: PriceReader, livemode: boolean, now: number): Promise<PlannedPrice[]> => [
+  ...await planReprice(stripe, livemode, priceMomentsFrom(now), PRO_PERIODS_PRICED),
+  ...await planLicencePrices(stripe, livemode, now),
+  ...(plusOnSale() ? await planPlusPrices(stripe, livemode, now) : []),
+];
+
 const priceItem = (row: PlannedPrice, now: number): ReadinessPrice => ({
-  // Today's prices are planned at the promotion's last moment; only the regular price from 1 Dec 2569 is sold later.
-  kind: row.kind, tier: row.tier, period: row.period, from: row.from, later: now < PRO_MONTH_REGULAR_FROM && row.at >= PRO_MONTH_REGULAR_FROM, expected: row.newAmount, current: row.currentAmount,
+  // Today's prices are planned at today's moment (or the promotion's last one); a price of a later day is sold later.
+  kind: row.kind, tier: row.tier, period: row.period, from: row.from,
+  later: row.tier === LICENCE_TIER ? now < LOCK_FROM && row.at >= LOCK_FROM : now < PRO_MONTH_REGULAR_FROM && row.at >= PRO_MONTH_REGULAR_FROM, expected: row.newAmount, current: row.currentAmount,
   state: row.action === 'ok' ? 'ok' : row.currentAmount === null ? 'missing' : 'wrong',
   creatable: row.action === 'create' && Boolean(row.params),
 });
@@ -50,7 +61,7 @@ export async function paymentReadiness(stripe: StripeReader, livemode: boolean, 
   const server = { state: (prepaidEnabled() && publishableKey ? 'ok' : 'problem') as ReadinessState, prepaid: prepaidEnabled(), publishableKey };
   const [configurations, plan, endpoints] = await Promise.all([
     attempt(() => stripe.paymentMethodConfigurations.list({ limit: 100 }).then(list => list.data), 'Payment Method Configurations: Read'),
-    attempt(async () => [...await planReprice(stripe, livemode, priceMomentsFrom(now), PRO_PERIODS_PRICED), ...(plusOnSale() ? await planPlusPrices(stripe, livemode, now) : [])], 'Prices: Read'),
+    attempt(() => planAll(stripe, livemode, now), 'Prices: Read'),
     attempt(() => stripe.webhookEndpoints.list({ limit: 100 }).then(list => list.data), 'Webhook Endpoints: Read'),
   ]);
 
@@ -74,7 +85,7 @@ export async function paymentReadiness(stripe: StripeReader, livemode: boolean, 
   return {
     livemode, checkedAt: new Date(now).toISOString(),
     status: parts.includes('problem') ? 'blocked' : parts.includes('unknown') ? 'unknown' : 'ready',
-    nextPriceReady: now >= PRO_MONTH_REGULAR_FROM ? null : plan.value ? later.length > 0 && later.every(item => item.state === 'ok') : false,
+    nextPriceReady: nextPriceFrom(now) === null ? null : plan.value ? later.length > 0 && later.every(item => item.state === 'ok') : false,
     server, methods, prices, webhook,
     creatable: items.filter(item => item.creatable).length,
   };
@@ -86,16 +97,18 @@ export async function paymentReadiness(stripe: StripeReader, livemode: boolean, 
  * Nothing else in Stripe changes. The same request repeated creates nothing twice (idempotency key per price).
  */
 export async function createMissingPrices(stripe: Pick<Stripe, 'prices'> & Partial<Pick<Stripe, 'products'>>, livemode: boolean, now = Date.now()): Promise<number> {
-  const plus = plusOnSale() ? await planPlusPrices(stripe, livemode, now) : [];
-  const plan = [...await planReprice(stripe, livemode, priceMomentsFrom(now), PRO_PERIODS_PRICED), ...plus];
+  const plan = await planAll(stripe, livemode, now);
   let created = 0;
-  // Plus's product, with its fixed id, made just before the first Plus price; Pro's prices come first in the plan, so a
-  // Plus problem never stops the prices Pro needs (2026-11-16: the 1 Dec prices waited on a Products permission).
-  let plusReady = !plus.some(row => row.action === 'create') || !stripe.products;
-  let plusError: unknown = null;
-  const ensurePlusProduct = async () => {
+  // ซื้อขาด's product (and Plus's, where it is on sale), with its fixed id, made just before its first price; Pro's prices
+  // come first in the plan, so a problem there never stops them (2026-11-16: the 1 Dec prices waited on a Products permission).
+  const PRODUCTS: Partial<Record<OrderTier, { id: string; name: string }>> = {
+    plus: { id: plusProductId(), name: 'Krarok Plus' }, [LICENCE_TIER]: { id: licenceProductId(), name: 'Krarok ซื้อขาด (ใช้บนเว็บ)' } };
+  const ready = new Set<OrderTier>(stripe.products ? ['pro'] : ['pro', 'plus', LICENCE_TIER]);
+  const failed = new Map<OrderTier, unknown>();
+  const ensureProduct = async (tier: OrderTier) => {
+    const product = PRODUCTS[tier]!;
     try {
-      await stripe.products!.retrieve(plusProductId());
+      await stripe.products!.retrieve(product.id);
       return;
     } catch (error) {
       if (permissionDenied(error)) throw new HttpError(403, 'คีย์ Stripe ของเซิร์ฟเวอร์ไม่มีสิทธิ์อ่านหรือสร้างสินค้า (Products: Write)', 'stripe_permission');
@@ -105,7 +118,7 @@ export async function createMissingPrices(stripe: Pick<Stripe, 'prices'> & Parti
     // the first answer (the first press was refused for a missing permission; pressing again after the owner added it
     // must really try again).
     try {
-      await stripe.products!.create({ id: plusProductId(), name: 'Krarok Plus', metadata: { tier: 'plus' } });
+      await stripe.products!.create({ ...product, metadata: { tier } });
     } catch (made) {
       const failure = made as { type?: string; code?: string; statusCode?: number; headers?: Record<string, string> } | null;
       if (failure?.code === 'resource_already_exists') return; // made by an earlier press
@@ -117,9 +130,9 @@ export async function createMissingPrices(stripe: Pick<Stripe, 'prices'> & Parti
   };
   for (const row of plan) {
     if (row.action !== 'create' || !row.params) continue;
-    if (row.tier === 'plus' && !plusReady) {
-      if (plusError) continue;
-      try { await ensurePlusProduct(); plusReady = true; } catch (error) { plusError = error; continue; }
+    if (!ready.has(row.tier)) {
+      if (failed.has(row.tier)) continue;
+      try { await ensureProduct(row.tier); ready.add(row.tier); } catch (error) { failed.set(row.tier, error); continue; }
     }
     try {
       await stripe.prices.create(row.params, { idempotencyKey: `krarok-price:${livemode ? 'live' : 'test'}:${row.lookupKey}:${row.params.unit_amount}` });
@@ -129,7 +142,7 @@ export async function createMissingPrices(stripe: Pick<Stripe, 'prices'> & Parti
     }
     created++;
   }
-  // Pro's prices are made; Plus's wait for its product. Said after, so the owner knows what is still missing.
-  if (plusError) throw plusError;
+  // Pro's prices are made; the others wait for their product. Said after, so the owner knows what is still missing.
+  for (const error of failed.values()) throw error;
   return created;
 }

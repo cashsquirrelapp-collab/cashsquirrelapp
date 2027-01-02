@@ -10,7 +10,7 @@ import { QUOTE_CODE, documentLinkKind, quoteAcceptSchema, quoteRevision, type Qu
 import { validateChanges } from '../../../shared/validation.js';
 import type { Invoice, InvoiceProfile } from '../../../shared/types.js';
 import { applyDocumentBranding, profilePromptPay } from '../../../shared/documentBranding.js';
-import { planTierForUser } from '../services/vault.js';
+import { limitTierForUser } from '../services/licence.js';
 
 // ลิงก์ให้ลูกค้ายืนยันใบเสนอราคา (shared/quoteApproval.ts).
 //   POST {action:'link', documentId}  signed in: a link for one of the account's own quotations
@@ -92,7 +92,7 @@ async function freeAccount(owner: string): Promise<boolean> {
   try {
     const { data, error } = await getSupabaseAdmin().auth.admin.getUserById(owner);
     if (error || !data?.user) return false;
-    return (await planTierForUser(data.user)) === 'free';
+    return (await limitTierForUser(data.user)) === 'free';
   } catch { return false; }
 }
 

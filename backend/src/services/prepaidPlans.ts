@@ -1,19 +1,27 @@
 import type Stripe from 'stripe';
 import { PLUS_PRICES, PRO_MONTH_REGULAR_FROM, PRO_PERIODS, proPricing, type ProPeriod } from '../../../shared/proPricing.js';
 import type { PaidTier } from '../../../shared/plans.js';
+import { LICENCE_MONTHS, LICENCE_PERIOD, LICENCE_PRICES, LICENCE_TIER, licencePriceAt } from '../../../shared/salesSystem.js';
 
 export const PREPAID_OFFER = 'krarok_prepaid_20261020';
 /** Plus's own Stripe product (owner, 2026-11-15): made by the admin page's create button with this fixed id, so receipts
  *  say Plus and checkout can tell the two plans' prices apart. */
 export const PLUS_PRODUCT_ID = 'krarok_plus';
 export const plusProductId = () => process.env.KRAROK_PLUS_PRODUCT_ID || PLUS_PRODUCT_ID;
-/** Whether Plus is sold: on unless KRAROK_PLUS_ENABLED is 'false' (a way to stop selling it without a release). */
-export const plusOnSale = () => process.env.KRAROK_PLUS_ENABLED !== 'false';
+/** Whether Plus is sold: not since 2 Jan 2570 (owner: "เอาแพ็กเกจ Plus ออก"). KRAROK_PLUS_ENABLED=on opens it on the server,
+ *  for the tests of what its members still have. */
+export const plusOnSale = () => process.env.KRAROK_PLUS_ENABLED === 'on';
+/** ซื้อขาด's own Stripe product (owner, 2027-01-02: shared/salesSystem.ts), made by the admin page's create button too. */
+export const LICENCE_PRODUCT_ID = 'krarok_web';
+export const licenceProductId = () => process.env.KRAROK_LICENCE_PRODUCT_ID || LICENCE_PRODUCT_ID;
 export type PaymentMethod = 'card' | 'promptpay';
+/** What an order buys: a plan for a period, or ซื้อขาด once. */
+export type OrderTier = PaidTier | typeof LICENCE_TIER;
+export type OrderPeriod = ProPeriod | typeof LICENCE_PERIOD;
 export type PrepaidOrder = {
-  id: string; user_id: string; period: ProPeriod; months: number; amount: number;
-  /** Which plan the order buys (the database's tier column; orders before Plus are Pro). */
-  tier?: PaidTier;
+  id: string; user_id: string; period: OrderPeriod; months: number; amount: number;
+  /** Which plan the order buys (the database's tier column; orders before Plus are Pro), or 'web' for ซื้อขาด. */
+  tier?: OrderTier;
   method: PaymentMethod; price_id: string; livemode: boolean; expires_at: string;
   customer_id: string | null; session_id: string | null; checkout_url: string | null;
   intent_id?: string | null;
@@ -22,16 +30,21 @@ export type PrepaidOrder = {
 export const stripeId = (value: string | { id: string } | null | undefined): string | null =>
   typeof value === 'string' ? value : value?.id || null;
 export const isProPeriod = (value: unknown): value is ProPeriod => typeof value === 'string' && PRO_PERIODS.includes(value as ProPeriod);
-export const orderTier = (order: Pick<PrepaidOrder, 'tier'>): PaidTier => (order.tier === 'plus' ? 'plus' : 'pro');
+export const orderTier = (order: Pick<PrepaidOrder, 'tier'>): OrderTier => (order.tier === 'plus' || order.tier === LICENCE_TIER ? order.tier : 'pro');
+/** What an order buys, as the customer's payment page and receipt call it. */
+export const orderName = (order: Pick<PrepaidOrder, 'tier'>) => ({ plus: 'Plus', pro: 'Pro', web: 'ซื้อขาด' } as const)[orderTier(order)];
 /** What a plan sells for a period at a moment: Plus by its own table (a month, 3 months, a year), Pro by its schedule;
- *  undefined when the plan has no such period. */
-export function planPriceAt(tier: PaidTier, period: ProPeriod, now: Date | number = Date.now()): { months: number; total: number } | undefined {
+ *  undefined when the plan has no such period. ซื้อขาด has one price, the sale's until 10 Jan 2570. */
+export function planPriceAt(tier: OrderTier, period: OrderPeriod, now: Date | number = Date.now()): { months: number; total: number } | undefined {
+  if (tier === LICENCE_TIER) return period === LICENCE_PERIOD ? { months: LICENCE_MONTHS, total: licencePriceAt(now).total } : undefined;
+  if (period === LICENCE_PERIOD) return undefined;
   if (tier === 'plus') { const plan = PLUS_PRICES[period]; return plan ? { months: plan.months, total: plan.total } : undefined; }
   return proPricing(now)[period];
 }
 /** The lookup key of the one-time price sold at that time: the regular monthly price (from 1 Dec 2569) has its own, and Plus its own. */
-export const prepaidLookup = (period: ProPeriod, now: Date | number = Date.now(), tier: PaidTier = 'pro') =>
-  (tier === 'plus' ? `${PREPAID_OFFER}_plus_${period}`
+export const prepaidLookup = (period: OrderPeriod, now: Date | number = Date.now(), tier: OrderTier = 'pro') =>
+  (tier === LICENCE_TIER ? `${PREPAID_OFFER}_web_${licencePriceAt(now) === LICENCE_PRICES.sale ? 'sale' : 'regular'}`
+    : tier === 'plus' ? `${PREPAID_OFFER}_plus_${period}`
     : period === 'month' && +now >= PRO_MONTH_REGULAR_FROM ? `${PREPAID_OFFER}_${period}_20261201` : `${PREPAID_OFFER}_${period}`);
 /** The database reserves an order for 45 minutes at that moment's price (cashflow_reserve_prepaid_checkout). */
 export const orderReservedAt = (order: Pick<PrepaidOrder, 'expires_at'>) => Date.parse(order.expires_at) - 45 * 60_000;
@@ -39,23 +52,23 @@ export const orderReservedAt = (order: Pick<PrepaidOrder, 'expires_at'>) => Date
 export function orderPriceAllowed(order: Pick<PrepaidOrder, 'period' | 'months' | 'amount' | 'expires_at' | 'tier'>, now: Date | number = Date.now()): boolean {
   return [orderReservedAt(order), +now].some(at => { const plan = planPriceAt(orderTier(order), order.period, at); return !!plan && plan.total * 100 === order.amount && plan.months === order.months; });
 }
-export function validPrepaidPrice(price: Stripe.Price, period: ProPeriod, livemode: boolean, now: Date | number = Date.now(), tier: PaidTier = 'pro'): boolean {
+export function validPrepaidPrice(price: Stripe.Price, period: OrderPeriod, livemode: boolean, now: Date | number = Date.now(), tier: OrderTier = 'pro'): boolean {
   const plan = planPriceAt(tier, period, now);
   return !!plan && price.active && price.livemode === livemode && price.type === 'one_time'
     && price.recurring === null && price.currency === 'thb' && price.unit_amount === plan.total * 100
     && !price.custom_unit_amount && !price.transform_quantity && price.billing_scheme === 'per_unit'
     && price.lookup_key === prepaidLookup(period, now, tier) && price.metadata.offer_version === PREPAID_OFFER
     && price.metadata.period === period && price.metadata.months === String(plan.months)
-    // Plus prices say so (and sit on Plus's product); Pro prices never claim Plus.
-    && (tier === 'plus' ? price.metadata.tier === 'plus' && (typeof price.product === 'string' ? price.product : price.product.id) === plusProductId()
-      : price.metadata.tier !== 'plus');
+    // Plus's and ซื้อขาด's prices say so (each on its own product); Pro prices never claim another plan.
+    && (tier === 'pro' ? price.metadata.tier !== 'plus' && price.metadata.tier !== LICENCE_TIER
+      : price.metadata.tier === tier && (typeof price.product === 'string' ? price.product : price.product.id) === (tier === 'plus' ? plusProductId() : licenceProductId()));
 }
 export function prepaidMetadata(order: PrepaidOrder): Record<string, string> {
   return { app_user_id: order.user_id, workspace_type: 'personal', workspace_id: order.user_id,
     checkout_reservation_id: order.id, offer_version: PREPAID_OFFER,
     billing_method: order.method, period: order.period, months: String(order.months),
-    // Only Plus says its plan: Pro orders (and sessions made before Plus) carry the same metadata as ever.
-    ...(orderTier(order) === 'plus' ? { tier: 'plus' } : {}) };
+    // Plus and ซื้อขาด say what they are: Pro orders (and sessions made before Plus) carry the same metadata as ever.
+    ...(orderTier(order) === 'pro' ? {} : { tier: orderTier(order) }) };
 }
 export function buildPrepaidCheckout(order: PrepaidOrder, origin: string, configuration: string): Stripe.Checkout.SessionCreateParams {
   if (!order.customer_id || !orderPriceAllowed(order) || !configuration.startsWith('pmc_')) throw new Error('Invalid prepaid checkout configuration');
@@ -71,7 +84,8 @@ export function buildPrepaidCheckout(order: PrepaidOrder, origin: string, config
     ui_mode: 'embedded_page',
     redirect_on_completion: 'if_required',
     return_url: `${origin}/app?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-    custom_text: { submit: { message: `${orderTier(order) === 'plus' ? 'Plus' : 'Pro'} ${order.months} เดือน • ฿${total.toLocaleString('en-US')} จ่ายครั้งเดียว ไม่ต่ออายุอัตโนมัติ` } },
+    custom_text: { submit: { message: orderTier(order) === LICENCE_TIER ? `ซื้อขาด ใช้บนเว็บ • ฿${total.toLocaleString('en-US')} จ่ายครั้งเดียว ไม่รวม LINE และเลขา`
+      : `${orderName(order)} ${order.months} เดือน • ฿${total.toLocaleString('en-US')} จ่ายครั้งเดียว ไม่ต่ออายุอัตโนมัติ` } },
     // Stable per integration; persisted request + reservation id provide retry safety.
     integration_identifier: 'krarok-prepaid-qnvxkzpa',
   };

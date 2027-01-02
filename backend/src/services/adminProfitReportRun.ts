@@ -19,6 +19,7 @@ import {
   type ReportMetrics, type StripeMonth,
 } from './adminProfitReport.js';
 import type { LineMessage } from './line.js';
+import { LICENCE_PERIOD } from '../../../shared/salesSystem.js';
 import type { DeliveryOutcome } from './notificationOutcome.js';
 
 type Db = { from: (table: string) => any; rpc: (name: string, args: Record<string, unknown>) => any };
@@ -62,7 +63,7 @@ export async function loadAiMonth(db: Db, window: MonthWindow, config: Pick<AiCo
 }
 
 // ---------- payments with the period each one bought ----------
-type PrepaidRow = AnalyticsPrepaidOrderRow & { entitled_until: string | null };
+type PrepaidRow = AnalyticsPrepaidOrderRow & { entitled_until: string | null; period?: string | null };
 type PromptPayRow = AnalyticsPromptPayRow & { entitled_until: string };
 type CycleRow = AnalyticsCardCycleRow & { period_start: string; period_end: string };
 type SubscriptionRow = { user_id: string; stripe_customer_id: string | null; stripe_livemode: boolean | null; status: string; plan: string | null; current_period_end: string | null };
@@ -74,13 +75,15 @@ export async function loadPaidPeriods(db: Db, verify: typeof analyticsPayments =
     loadAll<AnalyticsPaymentRow>((from, to) => db.from('cashflow_payments').select('payment_id,user_id,amount,currency,paid_at,refunded').order('paid_at').range(from, to)),
     loadAll<PromptPayRow>((from, to) => db.from('cashflow_promptpay_payments').select('payment_intent_id,user_id,amount,currency,paid_at,refunded,livemode,entitled_until').eq('livemode', true).order('paid_at').range(from, to)),
     loadAll<AnalyticsInvoiceEvent>((from, to) => db.from('cashflow_stripe_events').select('object_id,livemode').eq('object_kind', 'invoice').eq('event_type', 'invoice.paid').eq('livemode', true).order('event_created').range(from, to)),
-    loadAll<PrepaidRow>((from, to) => db.from('cashflow_prepaid_orders').select('payment_id,user_id,amount,paid_at,status,livemode,entitled_until').eq('livemode', true).in('status', ['paid', 'refunded']).order('paid_at').range(from, to)),
+    loadAll<PrepaidRow>((from, to) => db.from('cashflow_prepaid_orders').select('payment_id,user_id,amount,paid_at,status,livemode,entitled_until,period').eq('livemode', true).in('status', ['paid', 'refunded']).order('paid_at').range(from, to)),
     loadAll<CycleRow>((from, to) => db.from('cashflow_card_cycles').select('invoice_id,payment_id,user_id,refunded,period_start,period_end,cashflow_prepaid_orders!inner(livemode)').eq('cashflow_prepaid_orders.livemode', true).order('period_start').range(from, to)),
   ]);
   // The same verified, de-duplicated payments as the admin dashboard (amounts checked against Stripe's invoices).
   const payments = await verify(legacy, promptPay, invoiceEvents, subscriptions, { prepaid, cardCycles: cycles });
   const periodOf = new Map<string, { start: string; end: string }>();
-  for (const order of prepaid) if (order.payment_id && order.paid_at && order.entitled_until) periodOf.set(order.payment_id, { start: order.paid_at, end: order.entitled_until });
+  // ซื้อขาด is a sale of the day it was paid, never spread over the hundred years its order runs (shared/salesSystem.ts).
+  for (const order of prepaid) if (order.payment_id && order.paid_at && order.entitled_until) periodOf.set(order.payment_id, { start: order.paid_at,
+    end: order.period === LICENCE_PERIOD ? new Date(Date.parse(order.paid_at) + 86_400_000).toISOString() : order.entitled_until });
   for (const row of promptPay) periodOf.set(row.payment_intent_id, { start: row.paid_at, end: row.entitled_until });
   for (const cycle of cycles) periodOf.set(cycle.payment_id, { start: cycle.period_start, end: cycle.period_end });
   const periods = payments.map(payment => {

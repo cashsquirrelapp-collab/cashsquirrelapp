@@ -4,7 +4,8 @@ import { publicSnapshot } from "../repositories/accounts.js";
 import { validateChanges } from "../../../shared/validation.js";
 import { getSupabaseAdmin } from "../config/supabase.js";
 import { rateLimit } from "../security/rateLimit.js";
-import { planTierForUser } from "../services/vault.js";
+import { hasWebLicence, limitTierForUser, requireAdding, salesLockOn } from "../services/licence.js";
+import { addsRecords } from "../../../shared/salesSystem.js";
 import { PLAN_LIMITS, type PlanTier } from "../../../shared/plans.js";
 import { STAGING_PRO } from "../security/stagingUnlock.js";
 import { stagingOwnerAccount } from "../repositories/stagingOwner.js";
@@ -66,18 +67,20 @@ export default withGuard(
       // The documents page shows a Free or Plus account how many of this month's new documents are left
       // (shared/plans.ts: 10 and 30). A failed lookup only hides the counter; saving still checks the quota.
       const quotaRequest = includeInvoices
-        ? planTierForUser(user)
+        ? limitTierForUser(user)
             .then((tier) => {
               const limit = PLAN_LIMITS[tier].documentsPerMonth;
               return limit === null ? null : documentQuota(user.id, new Date(), limit);
             })
             .catch(() => null)
         : Promise.resolve(undefined);
-      const [subscription, groupFinance, personalFinance, quota] = await Promise.all([
+      const [subscription, groupFinance, personalFinance, quota, licence] = await Promise.all([
         subscriptionRequest,
         groupFinanceRequest,
         personalFinanceRequest,
         quotaRequest,
+        // Whether the account has paid once (shared/salesSystem.ts). Unreadable counts as paid: a failure never locks anyone.
+        hasWebLicence(user.id).catch(() => { console.error("data: licence unreadable"); return true; }),
       ]);
       if (subscription.error) throw subscription.error;
       let finance;
@@ -118,6 +121,9 @@ export default withGuard(
         free_monthly_tokens: freeMonthlyTokens(),
         // Whether Plus is sold (KRAROK_PLUS_ENABLED; on unless switched off).
         plus_on_sale: plusOnSale(),
+        // ซื้อขาด: what the app needs to know who may add records, at any moment it is open (shared/salesSystem.ts salesAccess).
+        web_licence: licence,
+        sales_lock: salesLockOn(),
         ...(quota !== undefined ? { document_quota: quota } : {}),
       };
       if (Buffer.byteLength(JSON.stringify(result)) > 4 * 1024 * 1024)
@@ -151,6 +157,8 @@ export default withGuard(
       )
     )
       throw new HttpError(400, "รูปบัญชีเป็นข้อมูลส่วนตัว");
+    // From 11 Jan 2570 an account that has paid nothing opens, edits and deletes what it has, and adds nothing new.
+    if (addsRecords(changes)) await requireAdding(user);
     // A Free account may create FREE_DOCUMENT_LIMIT new documents a month (a document row
     // inserted, whatever its type). Slots are taken before the write and given back only if
     // the write does not happen; edits and deletions never touch the count.
@@ -158,7 +166,7 @@ export default withGuard(
       (c) => c.table === "cashflow_invoices" && c.op === "set" && c.version === null,
     ).length;
     let quotaSlots: string[] | null = null;
-    const quotaTier: PlanTier = createdDocuments > 0 ? await planTierForUser(user) : "pro";
+    const quotaTier: PlanTier = createdDocuments > 0 ? await limitTierForUser(user) : "pro";
     const quotaLimit = PLAN_LIMITS[quotaTier].documentsPerMonth;
     if (createdDocuments > 0 && quotaLimit !== null) {
       quotaSlots = await claimDocumentSlots(user.id, createdDocuments, new Date(), quotaLimit);

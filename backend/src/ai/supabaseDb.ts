@@ -6,7 +6,7 @@ import { deleteSheetRows, writeEditedRecordToSheet, writeRecordToSheet } from '.
 import { isPhaseOneFeatureAvailable } from '../../../shared/featureAvailability.js';
 import { FILE_READS_KEY, fileReadsOf, type FileReads } from './fileReads.js';
 import { withLease } from '../services/sheetLock.js';
-import { inFreeTrial } from '../../../shared/trial.js';
+import { inFreeTrial, WEEK_TRIAL_FROM } from '../../../shared/trial.js';
 import { inFirstWeek } from '../../../shared/firstWeek.js';
 import { isTesterPublicId, TESTER_BUCKET, TESTER_TOKENS } from './testers.js';
 import { signupTokens } from './signupTokens.js';
@@ -26,11 +26,13 @@ import { loadLabs } from '../repositories/labs.js';
 import { labState } from '../../../shared/labs.js';
 import type { UserRow } from '../services/lineAssistant.js';
 import { heldWorkFiles, keepWorkFiles } from '../services/lineWorkFiles.js';
-import { deleteExpenseSlips, deleteJobFiles, listVaultFiles, settleFixedCostSlips, planTierForUser } from '../services/vault.js';
+import { deleteExpenseSlips, deleteJobFiles, listVaultFiles, settleFixedCostSlips } from '../services/vault.js';
 import { PLAN_LIMITS, paidTierOfPlan } from '../../../shared/plans.js';
 import type { AssistantDb, PlanInfo, StoredProposal } from './service.js';
 import { MEMORY_LIMIT, type MemoryRow } from './memory.js';
 import { claimDocumentSlots, releaseDocumentSlots } from '../services/documentQuota.js';
+import { limitTierForUser, requireAddingId, salesLocked } from '../services/licence.js';
+import { addsRecords } from '../../../shared/salesSystem.js';
 import { proTokenLimits } from '../services/proTokens.js';
 import { applyWithDocumentQuota } from './documentQuota.js';
 import { ensureDocumentClientLink } from '../services/documentClientLink.js';
@@ -87,7 +89,12 @@ export async function assistantPlan(user: User, now = Date.now()): Promise<PlanI
   // A friend trying เลขา (testers.ts): 200 tokens once, in a bucket of their own.
   if (await isTester(user.id)) return { plan: 'trial', tokens: TESTER_TOKENS, bucket: TESTER_BUCKET, ...(grants ? { grants } : {}) };
   const trial = inFreeTrial(user.created_at, now);
+  // The week of Pro (owner, 2027-01-02: "ทดลอง Pro เต็มๆ ฟรี 1 อาทิตย์") has Pro's whole allowance, in the trial's own bucket.
+  if (trial && Date.parse(user.created_at) >= WEEK_TRIAL_FROM) return { plan: 'trial', tokens: PLAN_LIMITS.pro.tokens!, bucket: 'trial', week: true, ...(grants ? { grants } : {}) };
   if (trial) return { plan: 'trial', ...(grants ? { grants } : {}) };
+  // From 11 Jan 2570 LINE and เลขา are Pro's alone (shared/salesSystem.ts): an account without it, with ซื้อขาด or not, has
+  // only what the owner gave it by hand.
+  if (salesLocked(now)) return grantedOnly(grants);
   // Pro has ended (owner, 2026-10-28): the tokens left from its last paid month stay usable for เลขา until they run out;
   // every other Pro feature has already stopped (hasProAccess). Only after a paid period (an end date that has passed),
   // never for a removed or revoked admin grant, nor a subscription whose first payment never went through.
@@ -397,7 +404,7 @@ export const supabaseAssistantDb: AssistantDb = {
       limit: async owner => {
         const { data, error } = await getSupabaseAdmin().auth.admin.getUserById(owner);
         if (error || !data?.user || data.user.id !== owner) throw error ?? new Error('auth user missing');
-        return PLAN_LIMITS[await planTierForUser(data.user)].documentsPerMonth;
+        return PLAN_LIMITS[await limitTierForUser(data.user)].documentsPerMonth;
       },
       claim: (owner, count, limit) => claimDocumentSlots(owner, count, new Date(), limit),
       release: releaseDocumentSlots,
@@ -406,6 +413,8 @@ export const supabaseAssistantDb: AssistantDb = {
         if (validated.some(change => change.table === 'cashflow_goals') && !isPhaseOneFeatureAvailable('split', false) && !(await isOwnerUserId(owner))) {
           throw new HttpError(403, 'ฟีเจอร์เป้าหมายยังไม่เปิดให้บัญชีนี้ใช้งาน', 'ai_feature_unavailable');
         }
+        // A card prepared before the lock, confirmed after it (shared/salesSystem.ts).
+        if (addsRecords(validated)) await requireAddingId(owner);
         const { data, error } = await getSupabaseAdmin().rpc('cashflow_apply_changes', { p_user_id: owner, p_changes: validated });
         if (error?.code === '40001') return false;
         dbError(error);

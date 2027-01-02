@@ -229,7 +229,9 @@ export interface PlanInfo {
   signup?: true;
   /** An account without Pro on the free monthly allowance (services/lineFirst.ts). */
   free?: true;
-  /** That account is in its first week (shared/firstWeek.ts): nothing mentions Plus or Pro by itself. */
+  /** A new account's week of Pro (shared/trial.ts WEEK_TRIAL_FROM): everything Pro has. */
+  week?: true;
+  /** That account is in its first week (shared/firstWeek.ts): nothing mentions the plans by itself. */
   fresh?: true;
 }
 /** Words with pictures in the app's chat that mean "these are slips" (the short read takes them). */
@@ -335,7 +337,8 @@ function dailyTier(value: AssistantPlan | PlanInfo): keyof typeof DAILY_AI_TURNS
   const info = asPlan(value);
   if (info.plan === 'admin') return null;
   if (info.plan === 'pro') return info.tier === 'plus' ? 'plus' : 'pro';
-  return 'free';
+  // The week of Pro: 150 a day, far past real use, so one new account cannot run up the AI bill.
+  return info.week ? 'plus' : 'free';
 }
 export function refuse(reason: 'tokens' | 'requests' | 'daily_cap', resetsAt: Date | null, trial = false, lapsed = false, signup = false): never {
   // A new account's free tokens (signupTokens.ts) are gone: said as what they were, with the way on.

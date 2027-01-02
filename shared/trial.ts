@@ -2,7 +2,9 @@
 // something the browser can set). Owner, 2026-10-24: 3 days for accounts created from 25 Oct 2569 00:00 Bangkok time;
 // accounts created before kept the 14 days they were given. Owner, 2026-10-30: no free trial any more ("ทดลองฟรี
 // ... ไม่มีนะ ปิดไว้ซะ"): accounts created from NO_TRIAL_FROM get none; accounts created before keep the days they
-// were given until those end. Every server check, the app and the admin lists use this one rule so they cannot disagree.
+// were given until those end. Owner, 2027-01-02 ("สมาชิกใหม่ทุกคน รวมคนที่เข้ามาทาง LINE จากคลิปเก่า ทดลอง Pro เต็มๆ ฟรี 1 อาทิตย์"):
+// accounts created from WEEK_TRIAL_FROM have all of Pro for 7 days, then choose ซื้อขาด or Pro (shared/salesSystem.ts).
+// Every server check, the app and the admin lists use this one rule so they cannot disagree.
 
 export const DAY_MS = 86_400_000;
 /** Accounts created at or after this moment get the 3-day trial. */
@@ -11,6 +13,9 @@ export const SHORT_TRIAL_DAYS = 3;
 export const LEGACY_TRIAL_DAYS = 14;
 /** Accounts created at or after this moment get no trial (owner, 2026-10-30). */
 export const NO_TRIAL_FROM = Date.parse('2026-10-30T09:30:00+07:00');
+/** Accounts created at or after this moment get a week of Pro (owner, 2027-01-02). */
+export const WEEK_TRIAL_FROM = Date.parse('2027-01-03T00:00:00+07:00');
+export const WEEK_TRIAL_DAYS = 7;
 
 type When = string | number | Date | null | undefined;
 const timeOf = (value: When): number | null => {
@@ -19,9 +24,10 @@ const timeOf = (value: When): number | null => {
   return Number.isFinite(time) ? time : null;
 };
 
-/** How many trial days an account created then gets (0 from NO_TRIAL_FROM). */
+/** How many trial days an account created then gets (none between NO_TRIAL_FROM and WEEK_TRIAL_FROM). */
 export function trialDays(createdAt: When): number {
   const created = timeOf(createdAt);
+  if (created !== null && created >= WEEK_TRIAL_FROM) return WEEK_TRIAL_DAYS;
   if (created !== null && created >= NO_TRIAL_FROM) return 0;
   return created !== null && created >= SHORT_TRIAL_FROM ? SHORT_TRIAL_DAYS : LEGACY_TRIAL_DAYS;
 }

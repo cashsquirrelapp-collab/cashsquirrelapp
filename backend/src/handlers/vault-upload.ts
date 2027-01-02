@@ -1,7 +1,8 @@
 import { withGuard, HttpError, readRawBody } from '../http/guard.js';
 import { requireUser } from '../security/session.js';
 import { rateLimit } from '../security/rateLimit.js';
-import { planTierForUser, resolveVaultScope, storeVaultFile, vaultMetaSchema } from '../services/vault.js';
+import { resolveVaultScope, storeVaultFile, vaultMetaSchema } from '../services/vault.js';
+import { limitTierForUser } from '../services/licence.js';
 import { VAULT_MAX_BYTES } from '../../../shared/vault.js';
 import { PLAN_LIMITS } from '../../../shared/plans.js';
 
@@ -13,7 +14,7 @@ export default withGuard(async (req, res) => {
   const user = await requireUser(req, res);
   const scope = await resolveVaultScope(req, user);
   await rateLimit('vault-upload', user.id, 30, 60);
-  const maxFiles = PLAN_LIMITS[await planTierForUser(user)].vaultBytes;
+  const maxFiles = PLAN_LIMITS[await limitTierForUser(user)].vaultBytes;
   let meta: unknown;
   try { meta = JSON.parse(decodeURIComponent(String(req.headers['x-vault-meta'] || ''))); }
   catch { throw new HttpError(400, 'ข้อมูลไฟล์ไม่ถูกต้อง'); }

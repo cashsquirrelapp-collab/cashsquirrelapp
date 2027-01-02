@@ -4,6 +4,7 @@ import type Stripe from 'stripe';
 import { stripe, configuredStripeLivemode } from '../config/stripe.js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { HttpError } from '../http/guard.js';
+import { LICENCE_TIER } from '../../../shared/salesSystem.js';
 import { orderPriceAllowed, orderTier, prepaidMetadata, PREPAID_OFFER, stripeId, type PrepaidOrder } from './prepaidPlans.js';
 import { rpc, orderById } from './prepaidBilling.js';
 
@@ -17,7 +18,7 @@ export function buildDirectQr(order: PrepaidOrder, email: string): Stripe.Paymen
     allowed_payment_method_types: ['promptpay'],
     payment_method_data: { type: 'promptpay', billing_details: { email } },
     confirm: true, metadata: metadata(order),
-    description: `krarok.com ${orderTier(order) === 'plus' ? 'Plus' : 'Pro'} ${order.months} months · one-time`, expand };
+    description: orderTier(order) === LICENCE_TIER ? 'krarok.com website licence · one-time' : `krarok.com ${orderTier(order) === 'plus' ? 'Plus' : 'Pro'} ${order.months} months · one-time`, expand };
 }
 export function assertDirectQr(pi: Stripe.PaymentIntent, order: PrepaidOrder) {
   if (!isDirectQr(order) || order.method !== 'promptpay' || order.session_id

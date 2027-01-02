@@ -1,4 +1,5 @@
 import { BILLING_PERIOD_KEYS, type AccountPlanStatus, type BillingPeriodCounts, type BillingPeriodKey } from '../../../shared/adminAnalytics.js';
+import { LICENCE_PERIOD } from '../../../shared/salesSystem.js';
 
 // Which round each paying member pays in (owner, 2026-12-09: "ทำระบบรู้ว่าใครจ่ายแบบรายปีกี่คน จ่ายรายเดือนกี่คน จ่าย 3 เดือน
 // กี่คน"). Read from the orders the app already keeps; nothing new is stored:
@@ -38,7 +39,8 @@ export function billingPeriodsOf(accounts: PeriodAccount[], orders: PeriodOrderR
   const byUser = new Map<string, BillingPeriodKey>();
   const cyclesByUser = groupByUser(cycles.filter(cycle => cycle.cashflow_prepaid_orders?.livemode === true && !cycle.refunded
     && time(cycle.period_end) > now && !(time(cycle.period_start) > now)));
-  const ordersByUser = groupByUser(orders.filter(order => order.livemode && order.status === 'paid' && time(order.entitled_until) > now));
+  // ซื้อขาด ('once', shared/salesSystem.ts) is no round of a plan: a Pro member who also has it is counted by the plan.
+  const ordersByUser = groupByUser(orders.filter(order => order.livemode && order.status === 'paid' && order.period !== LICENCE_PERIOD && time(order.entitled_until) > now));
   for (const account of accounts) {
     if (account.planStatus !== 'pro' && account.planStatus !== 'plus') continue;
     const cycle = (cyclesByUser.get(account.userId) ?? []).sort((a, b) => time(b.period_end) - time(a.period_end))[0];

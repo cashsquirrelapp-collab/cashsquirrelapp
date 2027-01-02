@@ -2,6 +2,7 @@ import type Stripe from 'stripe';
 import { PLUS_SOLD_AT, PRO_MONTH_REGULAR_FROM, PRO_MONTH_RENEWAL_STEP, PRO_SOLD_AT, proMonthPromoRunning, type ProPeriod } from '../../../shared/proPricing.js';
 import { CARD_CONSENT_VERSION, CARD_SAVE_DISCLOSURE, CARD_SAVE_DISCLOSURE_VERSION, renewalConsentText, type CardOptions } from '../../../shared/cardConsent.js';
 import type { PaidTier } from '../../../shared/plans.js';
+import { LICENCE_PERIOD, LICENCE_TIER } from '../../../shared/salesSystem.js';
 import { orderTier, planPriceAt, plusProductId, prepaidMetadata, type PrepaidOrder } from './prepaidPlans.js';
 
 /** Each plan's Stripe product: Pro's (as ever) and Plus's own (prepaidPlans.PLUS_PRODUCT_ID). */
@@ -12,6 +13,11 @@ export const recurringLookup = (period: ProPeriod, now: Date | number = Date.now
   (tier === 'plus' ? `${RECURRING_OFFER}_plus_${period}`
     : period === 'month' && +now >= PRO_MONTH_REGULAR_FROM ? `${RECURRING_OFFER}_${period}_20261201` : `${RECURRING_OFFER}_${period}`);
 export const isAutoOrder = (order: PrepaidOrder) => order.request?.metadata?.auto_renew === 'true';
+/** The plan and period of an order that can renew. ซื้อขาด is paid once and has neither. */
+function renewablePlan(order: PrepaidOrder): { tier: PaidTier; period: ProPeriod } | null {
+  const tier = orderTier(order);
+  return tier === LICENCE_TIER || order.period === LICENCE_PERIOD ? null : { tier, period: order.period };
+}
 export function validRecurringPrice(price: Stripe.Price, period: ProPeriod, livemode: boolean, now: Date | number = Date.now(), tier: PaidTier = 'pro'): boolean {
   const plan = planPriceAt(tier, period, now);
   if (!plan) return false;
@@ -47,9 +53,11 @@ export function validReservedRecurringPrice(price: Stripe.Price, order: PrepaidO
     return (price.unit_amount === step.total * 100 && validRecurringPrice({ ...price, active: true }, 'month', order.livemode, step.from))
       || legacyStepPrice(price, order);
   }
-  const tier = orderTier(order);
-  const plan = planPriceAt(tier, order.period);
-  const soldAt = (tier === 'plus' ? PLUS_SOLD_AT[order.period] : PRO_SOLD_AT[order.period]) ?? [];
+  const renewable = renewablePlan(order);
+  if (!renewable) return false;
+  const { tier, period } = renewable;
+  const plan = planPriceAt(tier, period);
+  const soldAt = (tier === 'plus' ? PLUS_SOLD_AT[period] : PRO_SOLD_AT[period]) ?? [];
   return Boolean(plan) && !!plan && price.id === order.price_id && price.livemode === order.livemode && price.currency === 'thb'
     && price.unit_amount === order.amount && soldAt.some(baht => baht * 100 === order.amount)
     && price.type === 'recurring' && price.billing_scheme === 'per_unit' && !price.transform_quantity && !price.custom_unit_amount
@@ -98,21 +106,24 @@ export function reservedPriceProblems(price: Stripe.Price, order: PrepaidOrder):
     return names({ moved_step_amount: price.unit_amount !== step.total * 100 }, '')
       .concat(names(recurring(price, 'month', step.from, 'pro', plan?.months, plan?.total), 'moved_'));
   }
-  const tier = orderTier(order);
-  const plan = planPriceAt(tier, order.period);
-  const soldAt = (tier === 'plus' ? PLUS_SOLD_AT[order.period] : PRO_SOLD_AT[order.period]) ?? [];
-  const checks = recurring(price, order.period, Date.now(), tier, plan?.months, order.amount / 100);
+  const renewable = renewablePlan(order);
+  if (!renewable) return ['not_renewable'];
+  const { tier, period } = renewable;
+  const plan = planPriceAt(tier, period);
+  const soldAt = (tier === 'plus' ? PLUS_SOLD_AT[period] : PRO_SOLD_AT[period]) ?? [];
+  const checks = recurring(price, period, Date.now(), tier, plan?.months, order.amount / 100);
   delete (checks as Partial<typeof checks>).lookup; // the order's own price keeps the lookup key it was sold with
   return names({ ...checks, id: price.id !== order.price_id, sold: !soldAt.some(baht => baht * 100 === order.amount), step_kept: Boolean(step) }, 'kept_');
 }
 export function customCardCheckout(order: PrepaidOrder, base: Stripe.Checkout.SessionCreateParams, options: CardOptions, now: Date | number = Date.now()) {
-  if (options.consentVersion !== CARD_CONSENT_VERSION || (options.autoRenew && !options.saveCard))
+  const renewable = renewablePlan(order);
+  if (options.consentVersion !== CARD_CONSENT_VERSION || (options.autoRenew && (!options.saveCard || !renewable)))
     throw new Error('Invalid card consent');
   const metadata = { ...prepaidMetadata(order), payment_flow: 'custom_card',
     auto_renew: String(options.autoRenew), save_card: String(options.saveCard),
     consent_version: CARD_CONSENT_VERSION, consent_at: new Date().toISOString(),
     ...(options.saveCard ? { save_disclosure_version: CARD_SAVE_DISCLOSURE_VERSION, save_disclosure_text: CARD_SAVE_DISCLOSURE } : {}),
-    ...(options.autoRenew ? { consent_text: renewalConsentText(order.period, now, orderTier(order)) } : {}),
+    ...(options.autoRenew && renewable ? { consent_text: renewalConsentText(renewable.period, now, renewable.tier) } : {}),
     // The promotion's monthly renewal steps up to the regular price on 1 Dec 2569; the order keeps what was agreed.
     ...(options.autoRenew && orderTier(order) === 'pro' && order.period === 'month' && order.amount === PRO_MONTH_RENEWAL_STEP.fromTotal * 100 && proMonthPromoRunning(now)
       ? { renewal_step_from: PRO_MONTH_RENEWAL_STEP.fromDay, renewal_step_amount: String(PRO_MONTH_RENEWAL_STEP.total * 100) } : {}) };

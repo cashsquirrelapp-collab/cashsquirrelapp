@@ -5,13 +5,14 @@
 // satang (validPrepaidPrice / validRecurringPrice). Used by scripts/stripe-reprice.ts (the owner's terminal) and by the
 // admin page's payment check (services/paymentReadiness.ts). Planning reads only; creating is the caller's choice.
 import type Stripe from 'stripe';
-import { PLUS_PERIODS_PRICED, PRO_MONTH_REGULAR_FROM, PRO_PERIODS_PRICED, PRO_PERIODS, type ProPeriod } from '../../../shared/proPricing.js';
+import { PLUS_PERIODS_PRICED, PRO_MONTH_REGULAR_FROM, PRO_PERIODS, type ProPeriod } from '../../../shared/proPricing.js';
 import type { PaidTier } from '../../../shared/plans.js';
-import { PREPAID_OFFER, planPriceAt, plusProductId, prepaidLookup, validPrepaidPrice } from './prepaidPlans.js';
+import { LICENCE_MONTHS, LICENCE_PERIOD, LICENCE_TIER, LOCK_FROM, licencePriceAt } from '../../../shared/salesSystem.js';
+import { PREPAID_OFFER, licenceProductId, planPriceAt, plusProductId, prepaidLookup, validPrepaidPrice, type OrderPeriod, type OrderTier } from './prepaidPlans.js';
 import { recurringLookup, recurringProductId, validRecurringPrice } from './cardPlans.js';
 
 export type PriceKind = 'one_time' | 'recurring';
-export interface PlannedPrice { kind: PriceKind; tier: PaidTier; period: ProPeriod; lookupKey: string; from: string; at: number; currentAmount: number | null; newAmount: number; action: 'create' | 'ok' | 'missing'; params?: Stripe.PriceCreateParams }
+export interface PlannedPrice { kind: PriceKind; tier: OrderTier; period: OrderPeriod; lookupKey: string; from: string; at: number; currentAmount: number | null; newAmount: number; action: 'create' | 'ok' | 'missing'; params?: Stripe.PriceCreateParams }
 
 export type PriceReader = { prices: { list(params: Stripe.PriceListParams): Promise<{ data: Stripe.Price[] }> } };
 /** The moments whose prices Stripe must hold: the last moment of the promotion and the first of the regular price. */
@@ -62,6 +63,29 @@ export async function planPlusPrices(stripe: PriceReader, livemode: boolean, now
   return plan;
 }
 
+/** The moments of ซื้อขาด's prices that still matter: the sale's and the regular one before 11 Jan 2570, then the regular one. */
+export const licenceMomentsFrom = (now: number): readonly number[] => (now < LOCK_FROM ? [now, LOCK_FROM] : [now]);
+
+/** ซื้อขาด's prices (owner, 2027-01-02: shared/salesSystem.ts): one-time only, on its own product. Changes nothing by itself. */
+export async function planLicencePrices(stripe: PriceReader, livemode: boolean, now: number = Date.now()): Promise<PlannedPrice[]> {
+  const plan: PlannedPrice[] = [];
+  for (const at of licenceMomentsFrom(now)) {
+    const { price, total } = licencePriceAt(at);
+    const lookupKey = prepaidLookup(LICENCE_PERIOD, at, LICENCE_TIER);
+    const found = (await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 2 })).data;
+    const current = found[0];
+    const row: PlannedPrice = { kind: 'one_time', tier: LICENCE_TIER, period: LICENCE_PERIOD, lookupKey, from: bangkokDay(at), at,
+      currentAmount: current ? (current.unit_amount ?? 0) / 100 : null, newAmount: total, action: 'create', params: {
+        product: licenceProductId(), currency: 'thb', unit_amount: total * 100, lookup_key: lookupKey, transfer_lookup_key: true,
+        nickname: `Krarok website licence ฿${price} (฿${total} with the card fee, from ${bangkokDay(at)})`,
+        metadata: { offer_version: PREPAID_OFFER, period: LICENCE_PERIOD, months: String(LICENCE_MONTHS), tier: LICENCE_TIER },
+      } };
+    const valid = current && validPrepaidPrice(current, LICENCE_PERIOD, livemode, at, LICENCE_TIER);
+    plan.push(valid && found.length === 1 ? { ...row, action: 'ok', params: undefined } : row);
+  }
+  return plan;
+}
+
 /** What to create so every price sold on these dates exists at the price on screen. Changes nothing by itself. */
 export async function planReprice(stripe: PriceReader, livemode: boolean, moments: readonly number[] = PRICE_MOMENTS, periods: readonly ProPeriod[] = PRO_PERIODS): Promise<PlannedPrice[]> {
   const plan: PlannedPrice[] = [];
@@ -83,7 +107,7 @@ export async function planReprice(stripe: PriceReader, livemode: boolean, moment
         // metadata and tax setting), with its own amount, months and renewal interval.
         const earlier = lookupOf(kind, period, moments[0]);
         const base = (earlier !== lookupKey ? (await read(earlier))[0] : undefined)
-          ?? (period !== 'month' && PRO_PERIODS_PRICED.includes(period) ? (await read(lookupOf(kind, 'month', at)))[0] : undefined);
+          ?? (period === 'quarter' || period === 'year' ? (await read(lookupOf(kind, 'month', at)))[0] : undefined);
         plan.push(base ? { ...row, action: 'create', params: createParams(kind, period, at, base, lookupKey) } : row);
         continue;
       }

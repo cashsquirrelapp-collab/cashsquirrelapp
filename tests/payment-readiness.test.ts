@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type Stripe from 'stripe';
 import { createMissingPrices, paymentReadiness } from '../backend/src/services/paymentReadiness';
-import { PREPAID_OFFER, plusProductId, prepaidLookup, validPrepaidPrice } from '../backend/src/services/prepaidPlans';
+import { PREPAID_OFFER, licenceProductId, plusProductId, prepaidLookup, validPrepaidPrice } from '../backend/src/services/prepaidPlans';
 import { recurringLookup, recurringProductId, validRecurringPrice } from '../backend/src/services/cardPlans';
 import { PRO_MONTH_REGULAR_FROM } from '../shared/proPricing';
+import { LOCK_FROM } from '../shared/salesSystem';
 
 // The admin page's payment check (owner, 2026-10-27: card and PromptPay QR, at the new price). It must say "ready" only
 // when checkout itself would sell: the same price checks, the same payment method rule, and the webhook that turns a
@@ -14,7 +15,7 @@ process.env.APP_URL = 'https://kraroktunngern.cashsquirrelapp.workers.dev';
 process.env.KRAROK_PREPAID_ENABLED = 'true';
 process.env.STRIPE_PUBLISHABLE_KEY = 'pk_test_fake_publishable';
 delete process.env.KRAROK_PAYMENT_CONFIGURATION;
-// Pro's checks first; Plus (owner, 2026-11-15) has its own test below and is switched on there.
+// Plus is not sold since 2 Jan 2570; what its members still renew is checked below, where it is switched on.
 process.env.KRAROK_PLUS_ENABLED = 'false';
 
 const NOW = Date.parse('2026-10-27T05:00:00Z');
@@ -31,13 +32,11 @@ const recurring = (amount: number, lookup = recurringLookup('month', NOW)): Stri
   billing_scheme: 'per_unit', lookup_key: lookup, product: recurringProductId(), custom_unit_amount: null, transform_quantity: null, tax_behavior: 'unspecified',
   recurring: { interval: 'month', interval_count: 1, usage_type: 'licensed', trial_period_days: null }, metadata: { offer: 'card' },
 } as unknown as Stripe.Price);
-// 3 months and a year (owner, 2026-12-04): one price each for both dates, made like checkout's own.
-const longOne = (period: 'quarter' | 'year', amount: number, months: number): Stripe.Price => ({ ...oneTime(amount, prepaidLookup(period, NOW)),
-  metadata: { offer_version: PREPAID_OFFER, period, months: String(months) } } as unknown as Stripe.Price);
-const longRenew = (period: 'quarter' | 'year', amount: number, months: number): Stripe.Price => ({ ...recurring(amount, recurringLookup(period, NOW)),
-  recurring: months === 12 ? { interval: 'year', interval_count: 1, usage_type: 'licensed', trial_period_days: null } : { interval: 'month', interval_count: months, usage_type: 'licensed', trial_period_days: null } } as unknown as Stripe.Price);
-const longs = () => [longOne('quarter', 489, 3), longRenew('quarter', 489, 3), longOne('year', 1562, 12), longRenew('year', 1562, 12)];
-const todays = () => [oneTime(177), recurring(177), ...longs()];
+// ซื้อขาด (owner, 2027-01-02): the sale's price, and the regular one sold from 11 Jan 2570.
+const web = (amount: number, at: number): Stripe.Price => ({ ...oneTime(amount, prepaidLookup('once', at, 'web')), product: licenceProductId(),
+  metadata: { offer_version: PREPAID_OFFER, period: 'once', months: '1200', tier: 'web' } } as unknown as Stripe.Price);
+const webs = () => [web(83, NOW), web(115, LOCK_FROM)];
+const todays = () => [oneTime(177), recurring(177), ...webs()];
 const decembers = () => [oneTime(188, prepaidLookup('month', DEC)), recurring(188, recurringLookup('month', DEC))];
 
 const on = { available: true, display_preference: { overridable: true, preference: 'on', value: 'on' } };
@@ -85,13 +84,12 @@ test('ready: today\'s ฿177 prices, card and PromptPay on, the webhook reaching
   assert.deepEqual([result.server.state, result.methods.state, result.prices.state, result.webhook.state], ['ok', 'ok', 'ok', 'ok']);
   assert.deepEqual(result.prices.items.map(item => [item.kind, item.from, item.later, item.expected, item.current, item.state]), [
     ['one_time', '2026-11-16', false, 177, 177, 'ok'], ['recurring', '2026-11-16', false, 177, 177, 'ok'],
-    ['one_time', '2026-11-16', false, 489, 489, 'ok'], ['recurring', '2026-11-16', false, 489, 489, 'ok'],
-    ['one_time', '2026-11-16', false, 1562, 1562, 'ok'], ['recurring', '2026-11-16', false, 1562, 1562, 'ok'],
     ['one_time', '2026-11-16', true, 188, 188, 'ok'], ['recurring', '2026-11-16', true, 188, 188, 'ok'],
+    ['one_time', '2026-10-27', false, 83, 83, 'ok'], ['one_time', '2027-01-11', true, 115, 115, 'ok'],
   ]);
   assert.deepEqual(result.webhook.missingEvents, []);
-  // Only the periods on sale are checked: 6 months is closed.
-  assert.ok(result.prices.items.every(item => item.period !== 'halfYear'));
+  // Only what is on sale is checked: Pro by the month and ซื้อขาด, no Plus (owner, 2027-01-02).
+  assert.ok(result.prices.items.every(item => (item.tier === 'pro' ? item.period === 'month' : item.tier === 'web' && item.period === 'once')));
   // Nothing secret in the answer.
   assert.doesNotMatch(JSON.stringify(result), /(sk|rk|pk)_(test|live)_/);
 });
@@ -102,33 +100,33 @@ test('ready today without 1 Dec\'s prices: it says so, and they can be made now'
   assert.equal(result.status, 'ready');
   assert.equal(result.nextPriceReady, false);
   assert.equal(result.creatable, 2);
-  assert.deepEqual(result.prices.items.filter(item => item.later).map(item => [item.state, item.current, item.creatable]), [['missing', null, true], ['missing', null, true]]);
+  assert.deepEqual(result.prices.items.filter(item => item.later).map(item => [item.tier, item.state, item.current, item.creatable]), [['pro', 'missing', null, true], ['pro', 'missing', null, true], ['web', 'ok', 115, false]]);
 });
 
-test('the old ฿159 prices stop payment; the owner\'s button makes exactly the eight prices checkout sells, once', async () => {
+test('the old ฿159 prices stop payment; the owner\'s button makes exactly the prices checkout sells, once', async () => {
   const fake = fakeStripe({ catalog: [oneTime(159), recurring(159)] });
   const before = await paymentReadiness(fake.stripe, false, NOW);
   assert.equal(before.status, 'blocked');
   assert.equal(before.prices.state, 'problem');
   assert.deepEqual(before.prices.items.map(item => [item.state, item.current, item.expected, item.creatable]), [
-    ['wrong', 159, 177, true], ['wrong', 159, 177, true], ['missing', null, 489, true], ['missing', null, 489, true],
-    ['missing', null, 1562, true], ['missing', null, 1562, true], ['missing', null, 188, true], ['missing', null, 188, true],
+    ['wrong', 159, 177, true], ['wrong', 159, 177, true], ['missing', null, 188, true], ['missing', null, 188, true],
+    ['missing', null, 83, true], ['missing', null, 115, true],
   ]);
-  assert.equal(before.creatable, 8);
+  assert.equal(before.creatable, 6);
 
-  assert.equal(await createMissingPrices(fake.stripe, false, NOW), 8);
+  assert.equal(await createMissingPrices(fake.stripe, false, NOW), 6);
   assert.deepEqual(fake.created.map(params => [params.lookup_key, params.unit_amount, params.transfer_lookup_key]), [
     [prepaidLookup('month', NOW), 17700, true], [recurringLookup('month', NOW), 17700, true],
-    [prepaidLookup('quarter', NOW), 48900, true], [recurringLookup('quarter', NOW), 48900, true],
-    [prepaidLookup('year', NOW), 156200, true], [recurringLookup('year', NOW), 156200, true],
     [prepaidLookup('month', DEC), 18800, true], [recurringLookup('month', DEC), 18800, true],
+    [prepaidLookup('once', NOW, 'web'), 8300, true], [prepaidLookup('once', LOCK_FROM, 'web'), 11500, true],
   ]);
-  assert.ok(fake.keys.every(key => key.startsWith('krarok-price:test:')) && new Set(fake.keys).size === 8);
-  // 3 months renews every 3 months, a year every year.
-  assert.deepEqual(fake.created.filter(params => params.recurring).map(params => [params.recurring!.interval, params.recurring!.interval_count]),
-    [['month', 1], ['month', 3], ['year', 1], ['month', 1]]);
-  assert.equal(validPrepaidPrice(at0(fake.catalog, prepaidLookup('quarter', NOW)), 'quarter', false, NOW), true);
-  assert.equal(validRecurringPrice(at0(fake.catalog, recurringLookup('year', NOW)), 'year', false, NOW), true);
+  assert.ok(fake.keys.every(key => key.startsWith('krarok-price:test:')) && new Set(fake.keys).size === 6);
+  // ซื้อขาด never renews; each of its two prices is taken on its own days only, and never as Pro's.
+  assert.deepEqual(fake.created.filter(params => params.recurring).map(params => [params.recurring!.interval, params.recurring!.interval_count]), [['month', 1], ['month', 1]]);
+  const [sale, regular] = [at0(fake.catalog, prepaidLookup('once', NOW, 'web')), at0(fake.catalog, prepaidLookup('once', LOCK_FROM, 'web'))];
+  assert.deepEqual([NOW, LOCK_FROM - 1, LOCK_FROM].map(at => [validPrepaidPrice(sale, 'once', false, at, 'web'), validPrepaidPrice(regular, 'once', false, at, 'web')]),
+    [[true, false], [true, false], [false, true]]);
+  assert.equal(validPrepaidPrice(sale, 'month', false, NOW), false);
   // Each new price passes checkout's own check for its day.
   const at = (lookup: string) => fake.catalog.find(price => price.lookup_key === lookup)!;
   assert.equal(validPrepaidPrice(at(prepaidLookup('month', NOW)), 'month', false, NOW), true);
@@ -140,7 +138,7 @@ test('the old ฿159 prices stop payment; the owner\'s button makes exactly the 
   assert.equal(after.status, 'ready');
   assert.equal(after.nextPriceReady, true);
   assert.equal(await createMissingPrices(fake.stripe, false, NOW), 0, 'pressed again: nothing new');
-  assert.equal(fake.created.length, 8);
+  assert.equal(fake.created.length, 6);
 });
 
 test('PromptPay off, or another payment type on, stops payment as checkout would', async () => {
@@ -201,19 +199,18 @@ test('the server switch and the publishable key are part of it', async () => {
   }
 });
 
-test('from 1 Dec 2569 only the regular price matters', async () => {
-  const later = DEC + 3600_000;
-  const result = await paymentReadiness(fakeStripe({ catalog: [...decembers(), ...longs()] }).stripe, false, later);
+test('from 11 Jan 2570 only the regular prices matter', async () => {
+  const later = LOCK_FROM + 3600_000;
+  const result = await paymentReadiness(fakeStripe({ catalog: [...decembers(), web(115, later)] }).stripe, false, later);
   assert.equal(result.status, 'ready');
   assert.equal(result.nextPriceReady, null);
-  assert.deepEqual(result.prices.items.map(item => [item.from, item.later, item.expected]), [['2026-11-16', false, 188], ['2026-11-16', false, 188],
-    ['2026-11-16', false, 489], ['2026-11-16', false, 489], ['2026-11-16', false, 1562], ['2026-11-16', false, 1562]]);
+  assert.deepEqual(result.prices.items.map(item => [item.from, item.later, item.expected]), [['2027-01-11', false, 188], ['2027-01-11', false, 188], ['2027-01-11', false, 115]]);
   const missing = await paymentReadiness(fakeStripe({ catalog: todays() }).stripe, false, later);
   assert.equal(missing.status, 'blocked');
 });
 
 test('Plus: its prices for a month, 3 months and a year are checked too; the button makes Plus\'s product, then the prices, once', async () => {
-  process.env.KRAROK_PLUS_ENABLED = 'true';
+  process.env.KRAROK_PLUS_ENABLED = 'on';
   try {
     const fake = fakeStripe({ catalog: [...todays(), ...decembers()] });
     const products: string[] = [];
@@ -253,7 +250,7 @@ test('Plus: its prices for a month, 3 months and a year are checked too; the but
 });
 
 test('Plus\'s product made by an earlier press: the button goes on to the prices', async () => {
-  process.env.KRAROK_PLUS_ENABLED = 'true';
+  process.env.KRAROK_PLUS_ENABLED = 'on';
   try {
     const fake = fakeStripe({ catalog: [...todays(), ...decembers()] });
     (fake.stripe as unknown as { products: unknown }).products = {

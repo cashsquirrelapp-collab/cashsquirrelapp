@@ -122,16 +122,15 @@ export function proMonthPromoRunning(now: Date | number = Date.now()): boolean {
  * 6 เดือนออก ... กลัวคนเติมรายปีไปแล้วมันชิบหาย"). The billing API refuses a closed period (services/prepaidBilling.ts)
  * and every page shows only the open ones; members who bought 6 months or a year keep them until they end. The billing
  * API additionally requires KRAROK_PREPAID_ENABLED and validates the Stripe catalog; the UI waits for checkout_ready. */
-// Owner, 2026-12-04: 3 months and a year open (Pro and Plus); 6 months stays closed.
-// A month, 3 months and a year on sale (owner, 2026-12-04; the database took the new amounts the same day). 6 months stays closed.
-export const PRO_CHECKOUT_OPEN: Record<ProPeriod, boolean> = { month: true, quarter: true, halfYear: false, year: true };
+// Owner, 2027-01-02 (shared/salesSystem.ts): Pro by the month only, and Plus is not sold any more. Members who bought 3 months,
+// a year or Plus keep them, and a card that renews keeps renewing at its price.
+export const PRO_CHECKOUT_OPEN: Record<ProPeriod, boolean> = { month: true, quarter: false, halfYear: false, year: false };
 export const PRO_PERIODS_ON_SALE: readonly ProPeriod[] = PRO_PERIODS.filter(period => PRO_CHECKOUT_OPEN[period]);
-/** Plus is sold for the periods it has a price for, among those open. */
-/** The periods whose Stripe prices must exist: those on sale and those built to open next (3 months and a year, owner
- *  2026-12-04), so the admin page's create button makes their prices before they open. */
-export const PRO_PERIODS_PRICED: readonly ProPeriod[] = PRO_PERIODS.filter(period => PRO_CHECKOUT_OPEN[period] || period === 'quarter' || period === 'year');
-export const PLUS_PERIODS_PRICED: readonly ProPeriod[] = PRO_PERIODS_PRICED.filter(period => Boolean(PLUS_PRICES[period]));
-export const PLUS_CHECKOUT_OPEN: Record<ProPeriod, boolean> = Object.fromEntries(PRO_PERIODS.map(period => [period, PRO_CHECKOUT_OPEN[period] && Boolean(PLUS_PRICES[period])])) as Record<ProPeriod, boolean>;
+/** The periods whose Stripe prices must exist (the admin page's payment check and its create button): those on sale. */
+export const PRO_PERIODS_PRICED: readonly ProPeriod[] = PRO_PERIODS_ON_SALE;
+/** Every period Plus had a price for (renewals still charge them); none is on sale. */
+export const PLUS_PERIODS_PRICED: readonly ProPeriod[] = PRO_PERIODS.filter(period => Boolean(PLUS_PRICES[period]));
+export const PLUS_CHECKOUT_OPEN: Record<ProPeriod, boolean> = { month: false, quarter: false, halfYear: false, year: false };
 
 /**
  * The price shown on screen and the payment fee added at checkout (owner, 2026-10-25, with the plans page: "ราคาตั้ง

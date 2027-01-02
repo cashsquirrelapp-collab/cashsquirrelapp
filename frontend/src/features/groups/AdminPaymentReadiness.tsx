@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, CircleAlert, CircleCheck, CircleHelp, CreditCard, QrCode, RefreshCw, Webhook, Server, Tag } from 'lucide-react';
-import { PRO_MONTH_PROMO_NEXT_DAY, formatBaht, thaiShortDate } from '../../../../shared/proPricing';
+import { formatBaht, thaiShortDate } from '../../../../shared/proPricing';
 import type { PaymentReadiness, ReadinessPrice, ReadinessState } from '../../../../shared/paymentReadiness';
 import { SkeletonBlock } from '../../components/ui/AppLoadingSkeleton';
 import { uiSurface } from '../../components/ui/uiStyles';
@@ -23,7 +23,8 @@ const tone: Record<ReadinessState, { icon: typeof CircleCheck; className: string
 };
 
 function priceName(item: ReadinessPrice, copy: Copy) {
-  // Each line says its plan (Plus since 2026-11-15), so Plus's prices read apart from Pro's.
+  // Each line says what it sells: ซื้อขาด (2027-01-02) is paid once, a plan by the month.
+  if (item.tier === 'web') return copy(`ซื้อขาด จ่ายครั้งเดียว (QR และบัตร) ${formatBaht(item.expected)}`, `Website licence, paid once (QR and card) ${formatBaht(item.expected)}`);
   const plan = item.tier === 'plus' ? 'Plus' : 'Pro';
   return item.kind === 'one_time'
     ? copy(`${plan} ชำระครั้งเดียว (QR และบัตร) ${formatBaht(item.expected)}`, `${plan} one-time (QR and card) ${formatBaht(item.expected)}`)
@@ -50,7 +51,7 @@ const uncopyable = (items: ReadinessPrice[], copy: Copy) => items.some(item => i
 function rowsOf(data: PaymentReadiness, copy: Copy, appHost: string): Row[] {
   const today = data.prices.items.filter(item => !item.later);
   const later = data.prices.items.filter(item => item.later);
-  const nextDay = dayLabel(PRO_MONTH_PROMO_NEXT_DAY, copy);
+  const nextDay = later[0] ? dayLabel(later[0].from, copy) : '';
   const rows: Row[] = [
     { key: 'server', icon: Server, title: copy('การรับชำระบนเซิร์ฟเวอร์', 'Payments on the server'), state: data.server.state,
       lines: data.server.state === 'ok' ? [copy('เปิดอยู่', 'On')] : [
@@ -69,7 +70,7 @@ function rowsOf(data: PaymentReadiness, copy: Copy, appHost: string): Row[] {
     state: data.prices.state === 'unknown' ? 'unknown' : data.nextPriceReady ? 'ok' : 'problem',
     lines: data.prices.state === 'unknown' ? [permissionLine(data.prices.permission, copy)] : [
       ...later.map(item => priceLine(item, copy)),
-      ...(data.nextPriceReady ? [] : [copy(`ต้องมีก่อน ${nextDay} ไม่เช่นนั้นวันนั้นจะรับชำระรายเดือนไม่ได้`, `Needed before ${nextDay}, or monthly payments stop that day`)]),
+      ...(data.nextPriceReady ? [] : [copy(`ต้องมีก่อน ${nextDay} ไม่เช่นนั้นวันนั้นจะรับชำระราคานี้ไม่ได้`, `Needed before ${nextDay}, or this price cannot be paid from that day`)]),
     ], fix: data.prices.state === 'unknown' ? undefined : uncopyable(later, copy) });
   rows.push({ key: 'webhook', icon: Webhook, title: copy('Stripe แจ้งผลการชำระกลับมาที่แอป', 'Stripe reports payments to the app'), state: data.webhook.state,
     lines: data.webhook.state === 'unknown' ? [permissionLine(data.webhook.permission, copy)] : [
@@ -115,7 +116,7 @@ export default function AdminPaymentReadiness({ userId, triggerConfirm }: { user
   const appHost = typeof window === 'undefined' ? '' : window.location.host;
   const create = () => {
     if (!data?.creatable) return;
-    const list = data.prices.items.filter(item => item.creatable).map(item => `• ${priceName(item, copy)}${item.later ? copy(` (ตั้งแต่ ${dayLabel(PRO_MONTH_PROMO_NEXT_DAY, copy)})`, ` (from ${dayLabel(PRO_MONTH_PROMO_NEXT_DAY, copy)})`) : ''}`).join('\n');
+    const list = data.prices.items.filter(item => item.creatable).map(item => `• ${priceName(item, copy)}${item.later ? copy(` (ตั้งแต่ ${dayLabel(item.from, copy)})`, ` (from ${dayLabel(item.from, copy)})`) : ''}`).join('\n');
     triggerConfirm(copy('สร้างราคาใน Stripe', 'Create prices in Stripe'),
       copy(`จะสร้างราคาใหม่ใน Stripe ${data.livemode ? 'บัญชีจริง' : 'โหมดทดสอบ'} ${data.creatable} รายการ:\n${list}\nราคาเดิมไม่ถูกลบ และสมาชิกที่ต่ออายุอยู่แล้วยังจ่ายตามราคาที่ตกลงไว้`,
         `This creates ${data.creatable} new price(s) in Stripe (${data.livemode ? 'live' : 'test mode'}):\n${list}\nOld prices are kept, and existing renewals keep the price they agreed to.`),

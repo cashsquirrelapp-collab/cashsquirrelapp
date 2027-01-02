@@ -181,6 +181,8 @@ for(const [device,w,h] of [['computer',1440,900],['phone',390,844]] as const)
   expect(await seen()).toEqual(before);
   // Read again from the server, on this or any other device.
   await expect.poll(()=>saved.filter(change=>change.table==='cashflow_jobs'&&change.op==='set'&&change.data.photo).length).toBeGreaterThanOrEqual(many.length);
+  // The deletion too: a slow machine reloaded before it was sent, and read the job back (GitHub, 2027-01-02).
+  await expect.poll(()=>saved.some(change=>change.table==='cashflow_jobs'&&change.op==='delete'&&change.id==='k2')).toBe(true);
   await page.reload();
   await expect(row('k13')).toBeAttached();
   await expect(page.locator('[data-job-id="k2"]')).toHaveCount(0);

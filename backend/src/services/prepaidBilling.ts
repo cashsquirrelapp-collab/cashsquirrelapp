@@ -12,9 +12,10 @@ import { getSupabaseAdmin } from '../config/supabase.js';
 import { HttpError } from '../http/guard.js';
 import { isStripeCustomerOwnedByUser } from './stripeSubscriptions.js';
 import { PLUS_CHECKOUT_OPEN, PRO_CHECKOUT_OPEN, type ProPeriod } from '../../../shared/proPricing.js';
-import type { PaidTier } from '../../../shared/plans.js';
+import { LICENCE_PERIOD, LICENCE_TIER } from '../../../shared/salesSystem.js';
+import { hasWebLicence } from './licence.js';
 import { assertPrepaidSession, buildPrepaidCheckout, isProPeriod, orderTier, plusOnSale, prepaidLookup, PREPAID_OFFER,
-  stripeId, validatedPrepaidPayment, validPrepaidPrice, type PaymentMethod, type PrepaidOrder } from './prepaidPlans.js';
+  stripeId, validatedPrepaidPayment, validPrepaidPrice, type OrderTier, type PaymentMethod, type PrepaidOrder } from './prepaidPlans.js';
 
 /** Fixed stage names and durations only: never log customers, sessions, keys or card data. */
 export function billingTimings() {
@@ -142,16 +143,25 @@ async function cancelOwnedCheckout(order: PrepaidOrder) {
 /** `origin`: the address the customer pays from, where the payment comes back to (env.ts originFor); else the app's own. */
 /** `beforeReserve`: runs once the request is a valid sale, before anything is reserved (billing.ts closes a subscription
  * left behind there). */
-export async function startPrepaidCheckout(user: User, periodValue: unknown, method: PaymentMethod, cardOptions?: CardOptions, timing: BillingTimings = billingTimings(), origin: string = appOrigin(), tier: PaidTier = 'pro', beforeReserve?: () => Promise<void>) {
+export async function startPrepaidCheckout(user: User, periodValue: unknown, method: PaymentMethod, cardOptions?: CardOptions, timing: BillingTimings = billingTimings(), origin: string = appOrigin(), tier: OrderTier = 'pro', beforeReserve?: () => Promise<void>) {
   if (!prepaidEnabled()) throw new HttpError(503, 'ระบบชำระเงินกำลังเตรียมเปิดให้บริการ');
-  if (!isProPeriod(periodValue)) throw new HttpError(400, 'กรุณาเลือกแพ็กเกจรายเดือน 3 เดือน หรือ 1 ปี');
-  const period: ProPeriod = periodValue;
-  // Only the periods on sale, whatever an old page or a crafted request asks (owner, 2026-12-04: a month, 3 months and a
-  // year, for Pro and Plus; 6 months closed).
-  if (!(tier === 'plus' ? PLUS_CHECKOUT_OPEN : PRO_CHECKOUT_OPEN)[period]) throw new HttpError(409, 'แพ็กเกจนี้ยังไม่เปิดรับชำระ', 'period_closed');
-  if (tier === 'plus' && !plusOnSale()) throw new HttpError(409, 'แพ็กเกจ Plus ยังไม่เปิดรับชำระ', 'plus_closed');
+  // ซื้อขาด and Pro by the month are what is sold (owner, 2027-01-02: shared/salesSystem.ts), whatever an old page or a
+  // crafted request asks. ซื้อขาด is paid once, so it never renews and is never sold twice to one account.
+  const licence = tier === LICENCE_TIER;
+  let period: ProPeriod | typeof LICENCE_PERIOD;
+  if (licence) {
+    if (periodValue !== LICENCE_PERIOD || cardOptions?.autoRenew) throw new HttpError(400, 'ซื้อขาดชำระครั้งเดียว ไม่มีการต่ออายุ');
+    if (await hasWebLicence(user.id)) throw new HttpError(409, 'บัญชีนี้มีสิทธิ์ใช้เว็บตลอดแล้ว ไม่ต้องชำระเพิ่ม', 'licence_active');
+    period = LICENCE_PERIOD;
+  } else {
+    if (!isProPeriod(periodValue)) throw new HttpError(400, 'กรุณาเลือกแพ็กเกจที่เปิดขาย');
+    period = periodValue;
+    if (tier === 'plus' && !plusOnSale()) throw new HttpError(409, 'แพ็กเกจ Plus ปิดการขายแล้ว เลือกซื้อขาดหรือ Pro ได้ที่หน้าแพ็กเกจ', 'plus_closed');
+    if (!(tier === 'plus' ? PLUS_CHECKOUT_OPEN : PRO_CHECKOUT_OPEN)[period]) throw new HttpError(409, 'แพ็กเกจนี้ปิดการขายแล้ว Pro ชำระเป็นรายเดือน', 'period_closed');
+  }
   const customCard = method === 'card' && process.env.KRAROK_CUSTOM_CARD_ENABLED === 'true';
   const autoRenew = customCard && cardOptions?.autoRenew === true;
+  const renewal = autoRenew && tier !== LICENCE_TIER && period !== LICENCE_PERIOD ? { tier, period } : null;
   if (cardOptions && !customCard) throw new HttpError(503, 'หน้าบัตรใหม่ยังไม่พร้อม');
   const directQr = method === 'promptpay' && process.env.KRAROK_DIRECT_QR_ENABLED === 'true';
   const livemode = configuredStripeLivemode();
@@ -161,13 +171,13 @@ export async function startPrepaidCheckout(user: User, periodValue: unknown, met
   // One moment for the price looked up and checked: on 1 Dec 2569 the monthly price changes at midnight.
   const pricedAt = Date.now();
   const [prices, configuration, pending] = await Promise.all([
-    timing.measure('prices', () => stripe.prices.list({ lookup_keys: [autoRenew ? recurringLookup(period, pricedAt, tier) : prepaidLookup(period, pricedAt, tier)], active: true, limit: 2 })),
+    timing.measure('prices', () => stripe.prices.list({ lookup_keys: [renewal ? recurringLookup(renewal.period, pricedAt, renewal.tier) : prepaidLookup(period, pricedAt, tier)], active: true, limit: 2 })),
     timing.measure('configuration', () => checkoutConfiguration(livemode)),
     timing.measure('pending', () => getSupabaseAdmin().from('cashflow_prepaid_orders').select('*')
       .eq('user_id', user.id).in('status', ['reserved','open'])),
   ]);
   const price = prices.data[0];
-  if (prices.data.length !== 1 || !(autoRenew ? validRecurringPrice(price, period, livemode, pricedAt, tier) : validPrepaidPrice(price, period, livemode, pricedAt, tier))) {
+  if (prices.data.length !== 1 || !(renewal ? validRecurringPrice(price, renewal.period, livemode, pricedAt, renewal.tier) : validPrepaidPrice(price, period, livemode, pricedAt, tier))) {
     throw new HttpError(503, 'ราคายังไม่พร้อมรับชำระ กรุณาลองใหม่ภายหลัง');
   }
   // Abandoned attempts are managed here, never as a task for the customer. Preserve
@@ -202,13 +212,14 @@ export async function startPrepaidCheckout(user: User, periodValue: unknown, met
   const reservation = await timing.measure('reserve', () => rpc('cashflow_reserve_prepaid_checkout', {
     p_user_id: user.id, p_order_id: randomUUID(), p_period: period, p_method: method,
     p_price_id: price.id, p_livemode: livemode,
-    // Only Plus names its plan: the database reads a missing tier as Pro, so a Pro checkout sends what it always sent.
-    ...(tier === 'plus' ? { p_tier: 'plus' } : {}),
+    // Plus and ซื้อขาด name themselves: the database reads a missing tier as Pro, so a Pro checkout sends what it always sent.
+    ...(tier === 'pro' ? {} : { p_tier: tier }),
   }));
   if (!['reserved', 'resumed'].includes(reservation.result)) {
     const messages: Record<string, string> = {
       period_mismatch: 'กำลังเปลี่ยนแพ็กเกจ กรุณาลองอีกครั้ง',
       prepaid_active: 'แพ็กเกจที่ชำระแล้วยังใช้งานได้ ซื้อแพ็กเกจใหม่ได้เมื่อสิทธิ์เดิมหมด',
+      licence_active: 'บัญชีนี้มีสิทธิ์ใช้เว็บตลอดแล้ว ไม่ต้องชำระเพิ่ม',
       managed: 'มีการสมัครสมาชิกอยู่แล้ว กรุณาเปิดจัดการการสมัครสมาชิก',
       admin_revoked: 'บัญชีนี้ถูกแบน Pro กรุณาติดต่อแอดมินเพื่อปลดแบน',
       pending: 'มีรายการชำระเงินค้างอยู่ กรุณารอการยืนยันก่อนสร้างรายการใหม่',
