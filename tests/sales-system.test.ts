@@ -1,23 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRO_MONTH_FLAT, netAfterCardFee, proPricePartsForCharge, proPriceParts, PRO_PERIODS_ON_SALE } from '../shared/proPricing';
-import { LICENCE_PRICES, LOCK_DAY, LOCK_FROM, LICENCE_SALE_LAST_DAY, addsRecords, keepsLine, licencePriceAt, lockStarted, salesAccess } from '../shared/salesSystem';
+import { PRO_MONTH_FLAT, proPricePartsForCharge, proPriceParts, PRO_PERIODS_ON_SALE } from '../shared/proPricing';
+import { LICENCE_PRICES, LOCK_DAY, LOCK_FROM, SALES_NOTICE_FROM, LICENCE_SALE_LAST_DAY, addsRecords, keepsLine, licencePriceAt, lockStarted, salesAccess } from '../shared/salesSystem';
 import { WEEK_TRIAL_FROM, inFreeTrial, trialEndsAt } from '../shared/trial';
 import { entityTables } from '../shared/validation';
 
-// The sales system (owner, 2027-01-03: shared/salesSystem.ts): the website free, Pro for LINE and เลขา, those who were here first
-// keep LINE. ซื้อขาด and the lock are kept for later, switched off.
+// The sales system (owner, 2027-01-03: shared/salesSystem.ts): ซื้อขาด for the website, Pro for LINE and เลขา, those who were here
+// first keep LINE until the lock.
 const bangkok = (ms: number) => new Date(ms + 7 * 3600_000).toISOString();
 
 const NEW = new Date(WEEK_TRIAL_FROM).toISOString(), OLD = new Date(WEEK_TRIAL_FROM - 1).toISOString();
 const LATER = WEEK_TRIAL_FROM + 400 * 86_400_000;
 
-test('LINE and เลขา by the day the account was made: before 3 January 2027 free for good, from then with a plan only', () => {
+test('LINE and เลขา by the day the account was made: before 3 January 2027 until the lock, from then with a plan only', () => {
   assert.equal(bangkok(WEEK_TRIAL_FROM).slice(0, 16), '2027-01-03T00:00');
   assert.deepEqual([keepsLine(OLD), keepsLine(NEW), keepsLine(null), keepsLine(undefined), keepsLine('?')], [true, false, true, true, true]);
-  // The website stays open to everyone, however long it has been.
-  assert.deepEqual(salesAccess({ tier: 'free', createdAt: OLD, now: LATER }), { licence: true, add: true, assistant: true });
-  assert.deepEqual(salesAccess({ tier: 'free', createdAt: NEW, now: LATER }), { licence: true, add: true, assistant: false });
+  const before = { licence: false, now: LOCK_FROM - 1, lock: true }, after = { ...before, now: LOCK_FROM };
+  assert.deepEqual(salesAccess({ tier: 'free', createdAt: OLD, ...before }), { licence: false, add: true, assistant: true });
+  assert.deepEqual(salesAccess({ tier: 'free', createdAt: OLD, ...after }), { licence: false, add: false, assistant: false });
+  assert.deepEqual(salesAccess({ tier: 'free', createdAt: OLD, ...after, licence: true }), { licence: true, add: true, assistant: false });
+  assert.deepEqual(salesAccess({ tier: 'free', createdAt: NEW, ...before }), { licence: false, add: true, assistant: false });
+  // The server can switch the lock off.
+  assert.deepEqual(salesAccess({ tier: 'free', createdAt: OLD, ...after, lock: false }), { licence: false, add: true, assistant: true });
   for (const tier of ['pro', 'plus'] as const) assert.equal(salesAccess({ tier, createdAt: NEW, now: LATER }).assistant, true, tier);
 });
 
@@ -27,25 +31,22 @@ test('Pro is ฿169 a month with nothing added, and its amount is told apart fro
   assert.deepEqual(proPricePartsForCharge(1, 188), { price: 169, fee: 19, total: 188 });
 });
 
-test('kept for later: the lock on Monday 11 January 2027 at midnight, Bangkok', () => {
+test('the days: the notice from 3 January, the lock on Monday 11 January 2027 at midnight, Bangkok', () => {
+  assert.equal(bangkok(SALES_NOTICE_FROM).slice(0, 16), '2027-01-03T00:00');
   assert.equal(bangkok(LOCK_FROM).slice(0, 16), `${LOCK_DAY}T00:00`);
   assert.equal(new Date(LOCK_FROM + 7 * 3600_000).getUTCDay(), 1);
   assert.equal(bangkok(LOCK_FROM - 1).slice(0, 10), LICENCE_SALE_LAST_DAY);
   assert.deepEqual([lockStarted(LOCK_FROM - 1), lockStarted(LOCK_FROM)], [false, true]);
 });
 
-test('kept for later, the prices of ซื้อขาด: ฿69 until 10 January, ฿99 after, each the lowest whole baht that leaves it after the card fee; Pro ฿169 a month only', () => {
+test('the prices of ซื้อขาด: ฿69 until 10 January, ฿99 after, nothing added; Pro ฿169 a month only', () => {
   assert.deepEqual([licencePriceAt(LOCK_FROM - 1).price, licencePriceAt(LOCK_FROM).price], [69, 99]);
-  for (const { price, fee, total } of Object.values(LICENCE_PRICES)) {
-    assert.equal(price + fee, total);
-    assert.ok(netAfterCardFee(total) >= price, `฿${total} leaves ฿${price}`);
-    assert.ok(netAfterCardFee(total - 1) < price, `฿${total - 1} would not`);
-  }
-  assert.deepEqual(proPriceParts('month', LOCK_FROM), { price: 169, fee: 19, total: 188 });
+  for (const { price, fee, total } of Object.values(LICENCE_PRICES)) assert.deepEqual([fee, total], [0, price]);
+  assert.equal(proPriceParts('month', LOCK_FROM).price, 169);
   assert.deepEqual([...PRO_PERIODS_ON_SALE], ['month']);
 });
 
-test('where the lock is switched on, an account that has paid nothing only reads and changes', () => {
+test('from the lock an account that has paid nothing only reads and changes', () => {
   const at = (tier: 'free' | 'plus' | 'pro', licence: boolean, now: number) => salesAccess({ tier, createdAt: OLD, licence, now, lock: true });
   assert.equal(at('free', false, LOCK_FROM - 1).add, true);
   assert.equal(at('free', false, LOCK_FROM).add, false);

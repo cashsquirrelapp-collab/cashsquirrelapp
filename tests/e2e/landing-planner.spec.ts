@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PLAN_LIMITS } from '../../shared/plans';
 import { textOverlapIssues } from './textOverlap';
 
 // The landing as one story (owner, 2026-12-22: "One storyline, not a set of separate features ... Tell it as one day of a freelancer", "Phone
@@ -128,8 +127,8 @@ test('the plan each scene needs, from shared/plans.ts, and the phone\'s four vie
   await open(page, 390, 844);
   // LINE is said to be Pro's where the day first uses it, and again where adding LINE is offered (owner, 2027-01-02)
   await expect(page.locator('.v7-scene[data-scene="note"] .v7-scene-plan')).toHaveText('แชตใน LINE อยู่ในแพ็กเกจ Pro ทดลองฟรี 7 วัน');
-  await expect(page.locator('#cl-line .v7-scene-plan')).toHaveText('LINE เป็นฟังก์ชันแยก อยู่ในแพ็กเกจ Pro สมาชิกใหม่ใช้ได้ฟรี 7 วัน');
-  await expect(page.locator('#cl-docs .v8-docs-plan')).toHaveText(`แบบฟรีออกเอกสารได้เดือนละ ${PLAN_LIMITS.free.documentsPerMonth} ฉบับ Pro ไม่จำกัด`);
+  await expect(page.locator('#cl-line .v7-scene-plan')).toHaveText('LINE เป็นฟังก์ชันแยก อยู่ในแพ็กเกจ Pro แบบซื้อขาดไม่รวม LINE');
+  await expect(page.locator('#cl-docs .v8-docs-plan')).toHaveText('ออกเอกสารได้ไม่จำกัด ทั้งแบบซื้อขาดและ Pro');
   const board = page.locator('.v7-scene[data-scene="board"]');
   await expect(board.getByRole('button')).toHaveText(['คัมบัง', 'ปฏิทิน', 'รายการ', 'ไทม์ไลน์']);
   for (const name of ['ปฏิทิน', 'รายการ', 'ไทม์ไลน์', 'คัมบัง']) {

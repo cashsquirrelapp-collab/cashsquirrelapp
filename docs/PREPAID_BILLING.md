@@ -1,19 +1,23 @@
 # krarok.com prepaid Pro — 20 October 2026
 
-## Since 3 January 2027: one price, nothing added
+## Since 3 January 2027: ซื้อขาด and Pro, nothing added
 
-Only a month of Pro is sold: ฿169, by PromptPay QR (no card needed, paid once, never renewed by itself) or by card. The price shown is the price charged.
+Two things are sold, by PromptPay QR (no card needed) or by card, and the price shown is the price charged:
+
+- ซื้อขาด, the website for good, paid once: ฿69 until 10 January 2027 (Bangkok), ฿99 after.
+- a month of Pro: ฿169. A QR pays one month and never renews by itself; a card renews with consent.
 
 The database writes the amount of each order, so the change has two owner steps, in this order, after the code is live:
 
-1. Admin page, payment check, press the button that creates missing prices: it makes the ฿169 prices (`…_month_flat169`) for the QR and the card.
-2. Run `database/pro_month_169_2027_01.sql` in Supabase's SQL editor. It ends with one row that says 16900.
+1. Admin page, payment check, press the button that creates missing prices: it makes the ฿69, ฿99 and ฿169 prices.
+2. Run `database/sales_prices_2027_01.sql` in Supabase's SQL editor. It ends with one row that says 16900 and 6900 (9900 from 11 January).
 
-`services/proMonthPrice.ts` asks the database which amount it charges. Before step 2 the app sells and shows ฿188 (fee included) exactly as it did; after it, ฿169.
-If step 2 is run first, checkout stays closed until step 1, and the payment check says which price is missing.
-Subscriptions already renewing keep the amount they agreed to.
+`services/proMonthPrice.ts` asks the database which amounts it charges. Before step 2 a month of Pro is charged ฿188 (fee included) and
+ซื้อขาด cannot be paid, announced or held against anyone; within about a minute after it, both open by themselves. If step 2 is run first,
+checkout stays closed until step 1, and the payment check says which price is missing. Subscriptions already renewing keep the amount they agreed to.
 
-Switches, all off: `KRAROK_PLUS_ENABLED` (Plus), `KRAROK_LICENCE_ENABLED` (a one-time or yearly web licence, kept for later), `KRAROK_SALES_LOCK` (holds new records for accounts that have not paid). What follows is the original release.
+Switches: `KRAROK_LICENCE_ENABLED=off` stops selling ซื้อขาด, `KRAROK_SALES_LOCK=off` lets every account go on adding records (both are on when
+unset), `KRAROK_PLUS_ENABLED=on` sells Plus again. What follows is the original release.
 
 The app sells three one-time purchases by card or PromptPay. It does not save card details or create a recurring subscription for these offers.
 

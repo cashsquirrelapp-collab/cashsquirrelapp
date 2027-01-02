@@ -4,8 +4,8 @@ import type { SoldPlan } from '../../../../shared/planPitch';
 import type { FeatureKey } from '../marketing/v6/FeatureExamples';
 
 const LINE_EXAMPLES: Record<SoldPlan, (FeatureKey | null)[]> = {
-  free: ['board', 'cats', 'records', null, null, 'vault'],
-  pro: ['chat', 'alarm', 'slipPro', 'brand', 'report', 'tax', 'vault'],
+  web: ['board', 'cats', 'records', 'brand', null, 'vault'],
+  pro: ['chat', 'alarm', 'slipPro', 'report', 'tax', 'vault', null],
 };
 /** The examples of a plan in order, as the window walks them. */
 export const planExamples = (plan: SoldPlan): FeatureKey[] => LINE_EXAMPLES[plan].filter((key): key is FeatureKey => key !== null);

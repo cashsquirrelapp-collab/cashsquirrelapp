@@ -3,7 +3,7 @@ import { isPaidTier, type PaidTier } from '../../../shared/plans.js';
 import { LICENCE_TIER } from '../../../shared/salesSystem.js';
 import { type OrderTier } from '../services/prepaidPlans.js';
 import { hasWebLicence, salesLockOn } from '../services/licence.js';
-import { proMonthFlatShown } from '../services/proMonthPrice.js';
+import { licenceReady, proMonthFlatShown } from '../services/proMonthPrice.js';
 import { licenceSold } from '../services/prepaidPlans.js';
 import { PRO_MONTH_FLAT, proPricing } from '../../../shared/proPricing.js';
 import { freeMonthlyTokens } from '../services/lineFirst.js';
@@ -86,9 +86,10 @@ export default withGuard(async (req, res) => {
       // free_monthly_tokens: what an account without a paid plan gets from เลขา each month (services/lineFirst.ts; 0 = off),
       // so the plans page and Settings can say so.
       // pro_month: what a month of Pro is charged now (services/proMonthPrice.ts), so the page shows it before paying.
-      // licence: paid once already, only where ซื้อขาด or the lock is switched on; null: could not be read now.
-      const [licence, flat] = await Promise.all([salesLockOn() || licenceSold() ? hasWebLicence(user.id).catch(() => null) : undefined, proMonthFlatShown()]);
-      res.json({ ...(licence === undefined ? {} : { licence, sales_lock: salesLockOn() }), pro_month: flat ? PRO_MONTH_FLAT.total : proPricing().month.total, checkout_ready: prepaidEnabled() && row?.plan !== 'admin_revoked', free_monthly_tokens: freeMonthlyTokens(), subscription: row ? {
+      // licence: paid once already (ซื้อขาด, or any plan); what the app waits for after ซื้อขาด is paid. null: could not be read
+      // now, and the app keeps what it knew. licence_ready: whether it can be bought yet.
+      const [licence, flat, ready] = await Promise.all([salesLockOn() || licenceSold() ? hasWebLicence(user.id).catch(() => null) : undefined, proMonthFlatShown(), licenceReady()]);
+      res.json({ ...(licence === undefined ? {} : { licence, sales_lock: salesLockOn() && ready, licence_ready: ready }), pro_month: flat ? PRO_MONTH_FLAT.total : proPricing().month.total, checkout_ready: prepaidEnabled() && row?.plan !== 'admin_revoked', free_monthly_tokens: freeMonthlyTokens(), subscription: row ? {
         status: row.status, plan: row.plan, current_period_end: row.current_period_end,
         cancel_at_period_end: row.cancel_at_period_end, stripe_status: row.stripe_subscription_status,
         has_subscription: Boolean(row.stripe_subscription_id), managed: Boolean(row.stripe_customer_id),

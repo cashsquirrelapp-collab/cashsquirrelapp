@@ -15,9 +15,12 @@ import { CARD_CONSENT_VERSION, type CardOptions } from '../../../shared/cardCons
 import { leftBehindSubscription } from '../../../shared/leftBehindSubscription';
 import { formatBaht, proPricing, type ProPeriod } from '../../../shared/proPricing';
 import { checkoutParts, checkoutPartsForCharge, type CheckoutPeriod, type CheckoutTier } from '../../../shared/checkoutPrice';
-import { LICENCE_PERIOD, LICENCE_TIER, LOCKED_CODE, keepsLine, salesAccess } from '../../../shared/salesSystem';
+import { LICENCE_PERIOD, LICENCE_TIER, LICENCE_PRICES, LOCKED_CODE, salesAccess } from '../../../shared/salesSystem';
+import type { SalesWindowKind } from '../features/billing/SalesWindow';
+import { markSalesNotice, salesNoticeDue } from '../features/billing/salesNotice';
 import { InstallStrip } from '../features/install/InstallStrip';
 import { setSalesGate } from '../features/billing/salesGate';
+import { useLicenceSale } from '../features/billing/promoNotice';
 import { setAssistantOutfit } from '../components/mascot/assistantOutfit';
 import { PLAN_LIMITS, paidTierOfPlan, spaceLabel, type PaidTier, type PlanTier } from '../../../shared/plans';
 import PageHeader from '../components/ui/PageHeader';
@@ -1533,6 +1536,7 @@ export default function App() {
         setCheckoutReady(result.checkout_ready === true);
         if (Number.isInteger(result.pro_month)) setProMonth(result.pro_month);
         if (typeof result.licence === 'boolean') setWebLicence(result.licence);
+        setLicenceReady(result.licence_ready === true);
       } })
       .catch(() => { /* Checkout remains closed when readiness cannot be checked. */ });
     return () => controller.abort();
@@ -1546,10 +1550,12 @@ export default function App() {
   const [proMonth, setProMonth] = useState<number>(() => proPricing().month.total);
   // This month's bills read by เลขา, on the plans page of an account whose plan counts them (owner, 2026-12-04: "ใช้ไป X จาก 10 ใบ").
   const [billUsage, setBillUsage] = useState<{ used: number; limit: number | null } | null>(null);
-  // The lock on new records and ซื้อขาด are switched off (shared/salesSystem.ts): these move only where the server says so.
+  // Paid once, for ซื้อขาด or any plan (shared/salesSystem.ts); null until the server has said, and then nobody is locked. The lock,
+  // the week's notice and the buttons to pay wait for the server to say ซื้อขาด can be bought.
   const [webLicence, setWebLicence] = useState<boolean | null>(null);
   const [salesLock, setSalesLock] = useState(false);
-  const [salesWindow, setSalesWindow] = useState(false);
+  const [licenceReady, setLicenceReady] = useState(false);
+  const [salesWindow, setSalesWindow] = useState<SalesWindowKind | null>(null);
   const [embeddedPayment, setEmbeddedPayment] = useState<EmbeddedPayment | null>(null);
   const [billingPollVersion, setBillingPollVersion] = useState(0);
   const billingUserId = session?.isGuest ? null : session?.user?.id || null;
@@ -1564,7 +1570,7 @@ export default function App() {
     if (subscriptionOwnerRef.current === billingUserId) return;
     subscriptionOwnerRef.current = billingUserId;
     billingRequestRef.current += 1;
-    setSubscription(null); setWebLicence(null); setSalesWindow(false);
+    setSubscription(null); setWebLicence(null); setSalesWindow(null);
     setBillingBusy(false);
     setEmbeddedPayment(null); setPreparingCard(null);
     setQrPayment(null); qrAttempt.current++;
@@ -1612,12 +1618,14 @@ export default function App() {
   const isPlus = planTier === 'plus';
   /** Whose limits the website uses: ซื้อขาด without a plan has Plus's (services/licence.ts limitTierForUser). */
   const limitTier: PlanTier = planTier === 'free' && webLicence === true ? 'plus' : planTier;
-  // LINE and เลขา: Pro, the week of Pro, and accounts made before 3 Jan 2570 (owner, 2027-01-03: shared/salesSystem.ts).
+  // Who may add records, and who has LINE and เลขา (owner, 2027-01-02: shared/salesSystem.ts): read again at the moment the lock
+  // starts, which the sale's clock renders.
+  const licenceSale = useLicenceSale();
   const access = salesAccess({ tier: planTier, createdAt: session?.user?.created_at, licence: webLicence !== false, lock: salesLock });
   const addLocked = Boolean(session) && !session?.isGuest && !access.add;
   const addLockedRef = useRef(addLocked);
   addLockedRef.current = addLocked;
-  const addingRefused = () => { if (!addLockedRef.current) return false; setSalesWindow(true); return true; };
+  const addingRefused = () => { if (!addLockedRef.current) return false; setSalesWindow('locked'); return true; };
   useEffect(() => { setSalesGate(addingRefused); return () => setSalesGate(() => false); }, []);
   const openAddJob = () => { if (!addingRefused()) setIsAddJobOpen(true); };
   const openImport = () => { if (!addingRefused()) setIsImportOpen(true); };
@@ -2129,7 +2137,7 @@ export default function App() {
                 setEmbeddedPayment(null);
                 setQrPayment(null); qrAttempt.current++;
                 updateCheckoutQuery(true);
-                setSalesWindow(false);
+                setSalesWindow(null);
                 triggerAlert(tr("ซื้อขาดเรียบร้อยแล้ว"), tr("บัญชีนี้ใช้ Krarok บนเว็บได้ตลอด ไม่ต้องชำระเพิ่ม"));
                 return;
               }
@@ -2214,6 +2222,7 @@ export default function App() {
         setFreeMonthlyTokens(Number.isInteger(result.free_monthly_tokens) && result.free_monthly_tokens > 0 ? result.free_monthly_tokens : 0);
         if (typeof result.web_licence === 'boolean') setWebLicence(result.web_licence);
         setSalesLock(result.sales_lock === true);
+        setLicenceReady(result.licence_ready === true);
       }
       cloudReadyRef.current = owner;
       financeConflictRef.current=false;setLoadedFinanceOwner(owner);
@@ -2245,7 +2254,7 @@ export default function App() {
       if (sessionRef.current?.user?.id !== user.id || financeOwnerRef.current!==owner) return;
       if (error.status === 409) {cloudReadyRef.current = null;financeConflictRef.current=true;}
       // The server's word on the lock, when this page still believed the account could add.
-      if (error.code === LOCKED_CODE) { setWebLicence(false); setSalesWindow(true); }
+      if (error.code === LOCKED_CODE) { setWebLicence(false); setSalesWindow('locked'); }
       setLastCloudError(formatError(error)); setCloudSyncStatus('failed');
       fireMascot({ mood: 'alert', tone: 'error', title: tr("บันทึกข้อมูลไม่สำเร็จ"), message: tr("{0} ข้อมูลยังอยู่ในหน้านี้ กรุณาสำรองข้อมูลก่อนโหลดหน้าใหม่หรือปิดหน้าเว็บ", formatError(error)), duration: 9000 });
     }
@@ -2834,6 +2843,10 @@ export default function App() {
     // The pictures are drawn in Thai: in English the same entries show as worded cards.
     const season = (n: 1 | 2 | 3) => language === 'th' ? { phone: `/banners/ruedutun-v2-${n}.jpg`, desk: `/banners/ruedutun-v2-${n}.jpg` } : undefined;
     const banners: StartBanner[] = [
+      // The week of ซื้อขาด's ฿69 (owner, 2027-01-03), first in line for an account that has not paid; it goes by itself when the price ends.
+      ...(webLicence === false && licenceReady && !isPaidActive && licenceSale && has('plans') && !session?.isGuest ? [{ key: 'licence-sale', tone: 'pro' as const, chip: tr('จ่ายครั้งเดียว'),
+        title: tr('ซื้อขาดครั้งเดียว {0}', formatBaht(LICENCE_PRICES.sale.price)), text: tr('ใช้บนเว็บได้ตลอด'), action: tr('ดูแบบซื้อขาด'), art: '/plans/squirrel-plus-v2.png',
+        picture: language === 'th' ? { phone: '/banners/board-69-v1.jpg', desk: '/banners/board-69-v1.jpg' } : undefined, onOpen: open('plans') }] : []),
       ...(has('vault') || has('wht50') ? [{ key: 'season-hoard', tone: 'pro' as const, chip: tr("ฤดูตุน"), title: tr("ฤดูตุน ตุนเอกสารไว้ก่อนหน้าภาษี"),
         text: tr("เก็บสลิป ใบเสร็จ และใบ 50 ทวิ ไว้ให้ครบทั้งปี"), action: has('vault') ? tr("เปิดคลังเอกสาร") : tr("ดูใบ 50 ทวิ"), art: '/line/mascot-v6-document.png',
         picture: season(1), onOpen: open(has('vault') ? 'vault' : 'wht50') }] : []),
@@ -3815,8 +3828,23 @@ export default function App() {
   if (kvParamRef.current === undefined) kvParamRef.current = new URLSearchParams(window.location.search).get('kv');
   // Since 2026-12-06 the weekly poster invites an account with no LINE connected to connect it, whatever its plan (owner:
   // "ชวนทุกคนเชื่อมไลน์ก่อน"); the Pro poster with its old price is gone (LineKvBanner.tsx). The names below are kept.
+  // The week's notice that Krarok will cost something (owner, 2027-01-02), before the banners: once a day to an account that has
+  // neither paid nor Pro, and from a new account's second day.
+  const noticeFor = accountLoaded && webLicence === false && salesLock && licenceReady && !isPaidActive && !financeGroupId && session?.user?.id && !session.isGuest
+    && salesNoticeDue(session.user.id, session.user.created_at) ? session.user.id as string : null;
+  const noticeReady = Boolean(noticeFor) && activeTab !== 'plans' && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !isImportOpen && !isAddJobOpen
+    && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && !newYearCard && !popupOpen && !proKvOpen && !salesWindow;
+  useEffect(() => {
+    if (!noticeReady || !noticeFor) return;
+    const timer = window.setTimeout(() => {
+      if (document.visibilityState !== 'visible' || document.querySelector('[aria-modal="true"]')) return;
+      markSalesNotice(noticeFor); setSalesWindow('notice');
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [noticeReady, noticeFor, activeTab]);
+  const salesTurn = Boolean(noticeFor || salesWindow);
   // Only an account that has LINE is invited to connect it (shared/salesSystem.ts).
-  const proKvEligible = Boolean(session?.user?.id) && lineOpen && !salesWindow && !session?.isGuest && !notifSettings.lineUserId && isPhaseOneFeatureAvailable('line', fullFeatureAccess) && !financeGroupId && cloudSyncStatus === 'synced'
+  const proKvEligible = Boolean(session?.user?.id) && lineOpen && !salesTurn && !session?.isGuest && !notifSettings.lineUserId && isPhaseOneFeatureAvailable('line', fullFeatureAccess) && !financeGroupId && cloudSyncStatus === 'synced'
     && loadedFinanceOwner === financeOwner && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !isProPromoOpen && !isImportOpen && activeTab === 'dashboard'
     && !popupOpen && !newYearCard;
   useEffect(() => {
@@ -4600,7 +4628,10 @@ export default function App() {
                   onPromptPay={() => void handleUpgrade('promptpay')}
                   onStopAutoRenewal={() => void handleStopRenewal()}
                   onResumeAutoRenewal={() => void handleResumeRenewal()}
-                  keepsLine={keepsLine(session?.user?.created_at)}
+                  licence={webLicence}
+                  licenceReady={licenceReady}
+                  onBuyLicence={method => void handleUpgrade(method, LICENCE_PERIOD, undefined, false, LICENCE_TIER)}
+                  keepsLine={lineOpen}
                   proMonth={proMonth}
                   billUsage={billUsage}
                   checkoutReady={checkoutReady}
@@ -4702,12 +4733,13 @@ export default function App() {
           <Suspense fallback={null}>
             <BroadcastPrompt key={session.user.id} accountId={session.user.id}
               ready={accountLoaded && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !isImportOpen
-                && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && !popupOpen && !newYearCard && !salesWindow} />
+                && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && !popupOpen && !newYearCard && !salesTurn} />
           </Suspense>
         )}
         {salesWindow && (
           <Suspense fallback={null}>
-            <SalesWindow onClose={() => setSalesWindow(false)} onPlans={() => { setSalesWindow(false); setIsAddJobOpen(false); navigateTab('plans'); }} />
+            <SalesWindow kind={salesWindow} thai={language === 'th'} onClose={() => setSalesWindow(null)}
+              onPlans={plan => { setSalesWindow(null); setIsAddJobOpen(false); navigateTab('plans'); window.setTimeout(() => document.querySelector(`[data-testid="${plan}-card"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' }), 400); }} />
           </Suspense>
         )}
         {newYearCard && session?.user?.id && !session.isGuest && (
@@ -4723,7 +4755,7 @@ export default function App() {
         {session && !session.isGuest && !financeGroupId && popupViewer && (
           <Suspense fallback={null}>
             <PopupBanners key={session.user.id} place="app" viewer={popupViewer} onOpenChange={setPopupOpen}
-              ready={accountLoaded && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !kvWaiting && !newYearCard && !salesWindow && !isImportOpen
+              ready={accountLoaded && !termsWaiting && !onboardingFirst && !onboardingEdit && !birthOpen && !dialog.isOpen && !proKvOpen && !kvWaiting && !newYearCard && !salesTurn && !isImportOpen
                 && !isProPromoOpen && !accountSwitcherOpen && !isMobileMenuOpen && activeTab !== 'plans'}
               onNavigate={path => {
                 if (assistantWorkspaceSlug && safeAssistantPath(path, { accountId: session.user.id, workspaceSlug: assistantWorkspaceSlug, fullFeatureAccess }, true)) navigateAssistant(path);

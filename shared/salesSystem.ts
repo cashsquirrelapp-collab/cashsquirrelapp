@@ -2,32 +2,31 @@ import type { PlanTier } from './plans.js';
 
 import { WEEK_TRIAL_FROM } from './trial.js';
 
-// The sales system from January 2570. Owner, 2027-01-03 ("เอาตามนี้เลย แก้แล้วขึ้นเว็บเลย"): the website is free for everyone, and one
-// plan is sold:
-//   ฟรี   the website: jobs, the board, money, documents within the month's count, Google Sheets, web notifications.
-//   Pro   ฿169 a month, by the month only, exactly the price shown: LINE and เลขา as well, and no limits on the website.
-// An account made from WEEK_TRIAL_FROM has all of Pro for a week (shared/trial.ts); after it LINE and เลขา need Pro. An account
-// made before keeps LINE and เลขา as it had them, free, with the month's counts (owner: those who were here first). Plus is not
-// sold any more; its members keep what they paid for. What an account has can always be opened and exported.
-//
-// Kept for later and switched off (the day before's plan, 2027-01-02): ซื้อขาด, one payment for the website, sold only with
-// KRAROK_LICENCE_ENABLED=on, and the lock that stops an account that has paid nothing from adding records, only with
-// KRAROK_SALES_LOCK=on. The owner means to charge new accounts by the year once the servers cost about ฿2,000 a month, told 30
-// days ahead; accounts made before then stay free.
+// The sales system from January 2570 (owner, 2027-01-02, and again 2027-01-03: "เอา 69 กับ 99 ตลอดชีพกลับมาขึ้นเว็บเลย"). Two things are sold:
+//   ซื้อขาด  ฿99 once, for the website only: jobs, money, documents and Google Sheets. No LINE, no เลขา (anything that asks a model).
+//           ฿69 until 10 January 2570.
+//   Pro      ฿169 a month, by the month only: LINE and เลขา as well. Whoever has paid for Pro keeps the website after it ends.
+// The price shown is the price charged: nothing is added for the payment ("69 บาทก็คือ69 บาทจริงๆ").
+// Every new account has all of Pro for a week (shared/trial.ts). From LOCK_FROM an account that has paid nothing can open, change
+// and export what it has, and cannot add anything new, and LINE is Pro's for everyone. Until then an account made before the week
+// began keeps LINE and เลขา as it had them. Plus is not sold any more; its members keep what they paid for.
+// One file says the prices, the days and who may do what, so the server, the app, LINE and the notices cannot disagree.
+// Switches on the server: KRAROK_LICENCE_ENABLED=off stops the sale, KRAROK_SALES_LOCK=off the lock.
 
-/** From here the lock holds, where it is switched on, and ซื้อขาด costs its regular price. */
+/** The notice in the app (owner: "ขึ้นประกาศในระบบล่วงหน้า 1 อาทิตย์"): from the day it went live to Sunday 10 January 2027. */
+export const SALES_NOTICE_FROM = Date.parse('2027-01-03T00:00:00+07:00');
+/** Monday 11 January 2027, 00:00 Bangkok: the lock starts, and ซื้อขาด costs its regular price. */
 export const LOCK_FROM = Date.parse('2027-01-11T00:00:00+07:00');
 export const LOCK_DAY = '2027-01-11';
 export const LICENCE_SALE_LAST_DAY = '2027-01-10';
 
 /**
- * ซื้อขาด, as Pro's price is told (shared/proPricing.ts): the price shown, and the card fee the customer pays on top, shown
- * before paying. The total is the lowest whole baht that still nets the price (tests/sales-system.test.ts checks it). The
- * database reserves the same amounts at the same moment (cashflow_web_licence_amount, database/web_licence_2027_01.sql).
+ * ซื้อขาด: the price shown is what is charged (from ฿69 about ฿68 is left from a PromptPay QR, ฿56 from a card). The database
+ * reserves the same amounts at the same moment (cashflow_web_licence_amount, database/sales_prices_2027_01.sql).
  */
 export const LICENCE_PRICES = {
-  sale: { price: 69, fee: 14, total: 83 },
-  regular: { price: 99, fee: 16, total: 115 },
+  sale: { price: 69, fee: 0, total: 69 },
+  regular: { price: 99, fee: 0, total: 99 },
 } as const;
 export type LicencePrice = (typeof LICENCE_PRICES)[keyof typeof LICENCE_PRICES];
 /** Every amount it has been sold at, in baht. */
@@ -43,7 +42,7 @@ export const licenceOnSale = (now: Date | number = Date.now()): boolean => insta
 export const licencePriceAt = (now: Date | number = Date.now()): LicencePrice => (licenceOnSale(now) ? LICENCE_PRICES.sale : LICENCE_PRICES.regular);
 export const lockStarted = (now: Date | number = Date.now()): boolean => instant(now) >= LOCK_FROM;
 
-/** Whether an account keeps LINE and เลขา without a plan: made before the week of Pro began. Not known: kept, nobody is turned away. */
+/** Whether an account keeps LINE and เลขา without a plan until the lock: made before the week of Pro began. Not known: kept, nobody is turned away. */
 export function keepsLine(createdAt: string | number | Date | null | undefined): boolean {
   const made = createdAt === null || createdAt === undefined ? NaN : new Date(createdAt).getTime();
   return !(made >= WEEK_TRIAL_FROM);
@@ -54,7 +53,7 @@ export interface SalesAccess { licence: boolean; add: boolean; assistant: boolea
 
 /**
  * `tier`: the plan now (an active trial and the owner's grant count as Pro). `createdAt`: when the account was made.
- * `licence`: it has paid once, for ซื้อขาด or for a plan. `lock`: whether the lock is switched on (off unless the server says so).
+ * `licence`: it has paid once, for ซื้อขาด or for a plan. `lock`: whether the lock is switched on (the server says so).
  */
 export function salesAccess({ tier, createdAt, licence = true, now = Date.now(), lock = false }: { tier: PlanTier; createdAt: string | number | Date | null | undefined; licence?: boolean; now?: Date | number; lock?: boolean }): SalesAccess {
   const locked = lock && lockStarted(now);

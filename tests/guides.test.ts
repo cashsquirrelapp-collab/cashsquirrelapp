@@ -59,28 +59,27 @@ test('the withholding rates in the 50 ทวิ guide are the verified ones', ()
 });
 
 test('the app\'s own limits and the pricing example are right', () => {
-  assert.ok(all.some(text => text.includes(`${FREE_DOCUMENT_LIMIT} ฉบับต่อเดือน`)), 'the free document limit');
   assert.equal(PLAN_LIMITS.free.documentsPerMonth, FREE_DOCUMENT_LIMIT);
   assert.deepEqual([PLAN_LIMITS.plus.documentsPerMonth, PLAN_LIMITS.pro.documentsPerMonth], [null, null]);
-  assert.ok(all.some(text => text.includes('ฉบับต่อเดือน Pro ไม่จำกัด')), 'documents without a limit');
-  const space = { free: spaceLabel(PLAN_LIMITS.free.vaultBytes), pro: spaceLabel(PLAN_LIMITS.pro.vaultBytes) };
-  assert.ok(all.some(text => text.includes(`แบบฟรี ${space.free} Pro ${space.pro}`)), 'the room in the vault');
-  assert.ok(all.some(text => text.includes(`แบบฟรีเก็บได้ ${space.free}`)), 'the free room in the vault');
+  assert.ok(all.some(text => text.includes('ออกเอกสารได้ไม่จำกัด ทั้งแบบซื้อขาดและ Pro')), 'documents without a limit');
+  const space = { web: spaceLabel(PLAN_LIMITS.plus.vaultBytes), pro: spaceLabel(PLAN_LIMITS.pro.vaultBytes) };
+  assert.ok(all.some(text => text.includes(`แบบซื้อขาด ${space.web} Pro ${space.pro}`)), 'the room in the vault');
+  assert.ok(all.some(text => text.includes(`แบบซื้อขาดเก็บได้ ${space.web}`)), 'the room in the vault with ซื้อขาด');
   assert.ok(!all.some(text => /\d+ ไฟล์/.test(text)), 'the vault is counted by its size, not by files');
   assert.ok(all.some(text => text.includes('7,000 ÷ (1 − 0.30) = 10,000')));
   assert.equal(Math.round(7000 / (1 - 0.3)), 10000);
   assert.equal(7000 * 1.3, 9100);
 });
 
-test('what each plan gives is what the plans say today; no vendor names, no free trial', () => {
-  // The website is free; LINE, เลขา, the morning reminders and the 50 ทวิ follow-up are Pro's (owner, 2027-01-03; Plus is not sold).
+test('what each plan gives is what the plans say today; no vendor names', () => {
+  // ซื้อขาด is the website; LINE, เลขา, the morning reminders and the 50 ทวิ follow-up are Pro's (owner, 2027-01-03; Plus is not sold).
   assert.deepEqual([PLAN_LIMITS.free.dailyReminders, PLAN_LIMITS.plus.dailyReminders, PLAN_LIMITS.pro.dailyReminders], [false, true, true]);
   assert.deepEqual([PLAN_LIMITS.free.proReminders, PLAN_LIMITS.plus.proReminders, PLAN_LIMITS.pro.proReminders], [false, true, true]);
   for (const text of all) {
     if (/ทุกเช้า|ทุกต้นเดือน/.test(text)) assert.match(text, /สมาชิก Pro/, text);
     if (/LINE/.test(text) && /เตือน|แจ้ง(?!หนี้)/.test(text) && !/ตั้งเตือน/.test(text)) assert.match(text, /Pro/, text);
-    assert.doesNotMatch(text, /Plus|ซื้อขาด/, text);
-    assert.doesNotMatch(text, /Gemini|Claude|Anthropic|OpenAI|Supabase|Cloudflare|Stripe|Vercel|ทดลองฟรี|ทดลองใช้ฟรี|\bAI\b/i, text);
+    assert.doesNotMatch(text, /Plus|แบบฟรี|ใช้ฟรี/, text);
+    assert.doesNotMatch(text, /Gemini|Claude|Anthropic|OpenAI|Supabase|Cloudflare|Stripe|Vercel|\bAI\b/i, text);
   }
 });
 

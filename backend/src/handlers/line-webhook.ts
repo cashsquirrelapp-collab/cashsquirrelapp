@@ -1,6 +1,6 @@
 import { feedbackStep, feedbackWaiting } from '../../../shared/lineFeedback.js';
 import { noteRoomSent, roomExchange, withLineRoom, type RoomNote } from '../services/lineRoom.js';
-import { closedInLine } from '../services/lineSales.js';
+import { closedInLine, inNoticeWeek, salesNotice } from '../services/lineSales.js';
 import { appendRoomTurns } from '../ai/conversations.js';
 import { stagingLineAllowed } from '../security/staging.js';
 import { readRawBody } from '../http/guard.js';
@@ -463,9 +463,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           firstAnswer = true;
           if (linkedContext) linkedContext = prefetchLinkedContext(lineUserId);
         }
-        // LINE is Pro's (owner, 2027-01-03, services/lineSales.ts): an account made from 3 Jan 2570 whose week of Pro has ended reads
+        // LINE is Pro's (owner, 2027-01-02, services/lineSales.ts): an account made from 3 Jan 2570 whose week of Pro has ended reads
         // how to have it, whatever it sends, and nothing is read or saved. A link code and ไม่ต้องทัก still work. Accounts made
-        // before keep LINE, and the yes is remembered (services/licence.ts), so their messages wait for nothing more.
+        // before keep LINE until 11 Jan 2570, and the yes is remembered (services/licence.ts), so their messages wait for nothing more.
         if (!firstAnswer && !(event.type === 'message' && !vaultFile && LINK_CODE.test(messageText.trim().toUpperCase())) && !/^reengage:(off|on)$/.test(messageText)) {
           const userId = holder ? (holder.status === 'fulfilled' ? holderId(holder.value) : null) : await linkedLineAccount(lineUserId).catch(() => null);
           const closed = userId ? await closedInLine(userId) : null;
@@ -605,6 +605,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ? await Promise.all([linkedContext, import('../services/lineNudges.js')]).then(([context, module]) => (
               context.user.status === 'fulfilled' ? module.chatQuestion(context.user.value, assistantReply) : null)).catch(() => null) : null;
           if (asked) assistantReply.push(asked.message);
+          // The week before the lock: what it will cost, once a person, under an answer (services/lineSales.ts). Never beside a question.
+          if (assistantReply.length && assistantReply.length < 4 && !asked && inNoticeWeek(new Date()) && linkedContext && (callsSoFar() ?? 0) < roomCallLimit() - 8) {
+            const user = (await linkedContext).user;
+            if (user.status === 'fulfilled' && user.value) assistantReply.push(...await salesNotice(user.value.user_id));
+          }
           // An empty answer is a linked message that needs no reply (an unrecognised message).
           if (assistantReply.length) await send(assistantReply);
           // How long the answer took, with no words from the chat: what to look at if LINE feels slow again.

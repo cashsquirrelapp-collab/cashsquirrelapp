@@ -16,7 +16,7 @@ import { LineLogo } from '../../components/ui/LineLogo';
 
 export interface ReminderAccess {
   tier: PlanTier;
-  /** False where LINE is not the account's (a new account on the free website): the reminder comes as a web notification, with no count. */
+  /** False where LINE is not the account's (ซื้อขาด, from 11 Jan 2570): the reminder comes as a web notification, with no count. */
   line?: boolean;
   lineLinked: boolean;
   /** Settings › LINE. */

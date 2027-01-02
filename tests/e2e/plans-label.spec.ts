@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { textOverlapIssues } from './textOverlap';
 
-// The plans menu (owner, 2026-10-28): free and trial accounts are asked "อัปเกรด Pro"; members who already pay see the
+// The plans menu (owner, 2026-10-28): free and trial accounts are asked "แพ็กเกจ"; members who already pay see the
 // plan's name, "แพ็กเกจ Pro", in the sidebar, the account menu and the page title. Phones keep their own "แพ็กเกจ Pro".
 test.use({ serviceWorkers: 'block' });
 
@@ -40,31 +40,31 @@ test('a paying member sees "แพ็กเกจ Pro" in the sidebar, the accou
   await open(page, { subscription: PAID });
   await expect(page.getByRole('heading', { name: 'แพ็กเกจ Pro', level: 1 })).toBeVisible();
   await expect(sidebar(page).getByRole('button', { name: 'แพ็กเกจ Pro', exact: true })).toBeVisible();
-  await expect(sidebar(page).getByRole('button', { name: 'อัปเกรด Pro', exact: true })).toHaveCount(0);
+  await expect(sidebar(page).getByRole('button', { name: 'แพ็กเกจ', exact: true })).toHaveCount(0);
   expect(await textOverlapIssues(page)).toEqual([]);
   await page.screenshot({ path: test.info().outputPath('plans-member.png') });
   const item = await accountMenuItem(page, 'แพ็กเกจ Pro');
   await expect(item).toBeVisible();
-  await expect(page.getByRole('button', { name: 'อัปเกรด Pro', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'แพ็กเกจ', exact: true })).toHaveCount(0);
 });
 
 for (const [label, options] of [['a free account', { subscription: null }], ['an account in its free trial', { subscription: null, createdAt: new Date(Date.now() - 2 * 86400e3).toISOString() }]] as const) {
-  test(`${label} is still asked "อัปเกรด Pro"`, async ({ page }) => {
+  test(`${label} is still asked "แพ็กเกจ"`, async ({ page }) => {
     await open(page, options);
-    await expect(page.getByRole('heading', { name: 'อัปเกรด Pro', level: 1 })).toBeVisible();
-    await expect(sidebar(page).getByRole('button', { name: 'อัปเกรด Pro', exact: true })).toBeVisible();
-    await expect(await accountMenuItem(page, 'อัปเกรด Pro')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'แพ็กเกจ', level: 1 })).toBeVisible();
+    await expect(sidebar(page).getByRole('button', { name: 'แพ็กเกจ', exact: true })).toBeVisible();
+    await expect(await accountMenuItem(page, 'แพ็กเกจ')).toBeVisible();
     await expect(page.getByRole('button', { name: 'แพ็กเกจ Pro', exact: true })).toHaveCount(0);
   });
 }
 
-test('English: "Pro plan" for a member, "Upgrade to Pro" otherwise', async ({ page, browser }) => {
+test('English: "Pro plan" for a member, "Plans" otherwise', async ({ page, browser }) => {
   await open(page, { subscription: PAID, lang: 'en' });
   await expect(page.getByRole('heading', { name: 'Pro plan', level: 1 })).toBeVisible();
   await expect(sidebar(page).getByRole('button', { name: 'Pro plan', exact: true })).toBeVisible();
   const other = await browser.newPage();
   await open(other, { subscription: null, lang: 'en' });
-  await expect(other.getByRole('heading', { name: 'Upgrade to Pro', level: 1 })).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'Plans', level: 1 })).toBeVisible();
   await other.close();
 });
 

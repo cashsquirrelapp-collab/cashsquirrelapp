@@ -4,10 +4,10 @@ import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { LICENCE_PRICES, LOCK_FROM } from '../shared/salesSystem';
 
-// ซื้อขาด in the database (owner, 2027-01-02): database/web_licence_2027_01.sql, run by the owner, on top of the functions the
+// ซื้อขาด and Pro's ฿169 in the database (owner, 2027-01-03): database/sales_prices_2027_01.sql, run by the owner, on top of the functions the
 // live database has (tests/fixtures/paid-orders-live.sql).
 const uid = '11111111-1111-4111-8111-111111111111';
-const SQL = 'database/web_licence_2027_01.sql';
+const SQL = 'database/sales_prices_2027_01.sql';
 async function database(run = 1) {
   const db = new PGlite();
   await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
@@ -62,7 +62,7 @@ test('ซื้อขาด: paid once, never a plan, and Pro can still be bough
   try {
     const web = await buy(db, 'web1', 'web', 'once');
     assert.equal(web.order.months, 1200);
-    assert.ok([8300, 11500].includes(Number(web.order.amount)));
+    assert.ok([6900, 9900].includes(Number(web.order.amount)));
     assert.equal((await web.pay()).r, 'paid');
     assert.equal((await web.pay()).r, 'duplicate');
     const after = await one(db, 'select status, plan, current_period_end, prepaid_entitled_until from subscriptions');
@@ -94,21 +94,21 @@ test('no order of another amount, length or plan is accepted; plans already sold
     for (const [tier, period] of [['web', 'month'], ['web', 'year'], ['pro', 'once'], ['plus', 'once'], ['other', 'once']]) await assert.rejects(reserve(db, 'x', tier, period), /invalid_plan/);
     const insert = (id: string, tier: string, period: string, months: number, amount: number) => db.query(
       `insert into cashflow_prepaid_orders(id,user_id,tier,period,months,amount,method,price_id,livemode,expires_at) values($1,$2,$3,$4,$5,$6,'card','p',false,now())`, [id, uid, tier, period, months, amount]);
-    for (const [tier, period, months, amount] of [['web', 'once', 1200, 9900], ['web', 'once', 1, 8300], ['pro', 'once', 1200, 8300], ['web', 'month', 1, 8300]] as const)
+    for (const [tier, period, months, amount] of [['web', 'once', 1200, 8300], ['web', 'once', 1, 6900], ['pro', 'once', 1200, 6900], ['web', 'month', 1, 6900]] as const)
       await assert.rejects(insert('bad', tier, period, months, amount), /amount_check/);
     for (const [index, [tier, period, months, amount]] of ([['pro', 'quarter', 3, 48900], ['pro', 'year', 12, 156200], ['plus', 'month', 1, 11500], ['plus', 'year', 12, 93800]] as const).entries())
       await insert(`old${index}`, tier, period, months, amount);
   } finally { await db.close(); }
 });
 
-// ฿169 with nothing added (owner, 2027-01-03): database/pro_month_169_2027_01.sql, run by the owner after the release.
+// ฿169 with nothing added (owner, 2027-01-03): the same file, run by the owner after the release.
 test('a month of Pro is ฿188 until the owner runs the SQL, ฿169 from then, and an order made before is still paid at its own amount', async () => {
   const db = await database(0);
   try {
     const at = async () => Number((await one(db, 'select cashflow_pro_month_amount(now()) a')).a);
     assert.equal(await at(), 18800);
     const before = await buy(db, 'old', 'pro', 'month');
-    const sql = await readFile('database/pro_month_169_2027_01.sql', 'utf8');
+    const sql = await readFile(SQL, 'utf8');
     await db.exec(sql); await db.exec(sql); // safe to run twice
     assert.equal(await at(), 16900);
     assert.equal((await before.pay()).r, 'paid');

@@ -56,7 +56,7 @@ test('free account: both pages are in the menu, the vault shows the space used o
   await expect(page.locator('aside').getByRole('button', { name: 'คลังเอกสาร' })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('aside').getByRole('button', { name: /ใบ 50 ทวิ/ })).toBeVisible();
   await expect(page.getByTestId('vault-free-usage')).toContainText('จาก 100 MB');
-  await expect(page.getByTestId('vault-free-usage')).toContainText('Pro เก็บได้ 5 GB');
+  await expect(page.getByTestId('vault-free-usage')).toContainText('ซื้อขาดเก็บได้ 1 GB');
   expect(await textOverlapIssues(page)).toEqual([]);
   await page.getByRole('button', { name: 'เพิ่มเอกสาร' }).click();
   await expect(page.getByTestId('vault-free-left')).toContainText('จาก 100 MB');

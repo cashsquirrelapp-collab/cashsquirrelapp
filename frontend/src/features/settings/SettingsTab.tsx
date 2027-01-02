@@ -1188,8 +1188,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   : hasPaidPlan
                     ? tr("เชื่อมบัญชี LINE เพื่อรับแจ้งเตือนเดียวกับอีเมล เผื่อพลาดดูอีเมล (ข้อมูลงานและยอดเงินจะปรากฏในแชท LINE)")
                     : canLine
-                    ? tr("เชื่อมบัญชี LINE เพื่อคุยกับเลขากระรอกและจดงานในแชท")
-                    : tr("LINE และเลขาอยู่ในแพ็กเกจ Pro แบบฟรีใช้บนเว็บและรับแจ้งเตือนผ่านเว็บได้")}
+                    ? inFirstWeek(session?.user?.created_at) ? tr("เชื่อมบัญชี LINE เพื่อคุยกับเลขากระรอกและจดงานในแชท") : tr("เชื่อมบัญชี LINE เพื่อคุยกับเลขากระรอกและจดงานในแชท ตั้งแต่ 11 ม.ค. 2570 LINE อยู่ในแพ็กเกจ Pro")
+                    : tr("LINE และเลขาอยู่ในแพ็กเกจ Pro แบบซื้อขาดใช้บนเว็บและรับแจ้งเตือนผ่านเว็บได้")}
               </p>
               {lineLoginResult && (
                 <p role={LINE_LINK_RESULTS[lineLoginResult].ok ? 'status' : 'alert'} data-testid="line-link-result"

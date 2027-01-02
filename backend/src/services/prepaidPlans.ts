@@ -11,8 +11,9 @@ export const plusProductId = () => process.env.KRAROK_PLUS_PRODUCT_ID || PLUS_PR
 /** Whether Plus is sold: not since 2 Jan 2570 (owner: "เอาแพ็กเกจ Plus ออก"). KRAROK_PLUS_ENABLED=on opens it on the server,
  *  for the tests of what its members still have. */
 export const plusOnSale = () => process.env.KRAROK_PLUS_ENABLED === 'on';
-/** Whether ซื้อขาด is sold: not for now (owner, 2027-01-03: the website is free, shared/salesSystem.ts). KRAROK_LICENCE_ENABLED=on opens it. */
-export const licenceSold = () => process.env.KRAROK_LICENCE_ENABLED === 'on';
+/** Whether ซื้อขาด is sold (owner, 2027-01-03: shared/salesSystem.ts). KRAROK_LICENCE_ENABLED=off closes it. Selling also waits for
+ *  the database to reserve it at the price shown (services/proMonthPrice.ts licenceReady). */
+export const licenceSold = () => process.env.KRAROK_LICENCE_ENABLED !== 'off';
 /** ซื้อขาด's own Stripe product (owner, 2027-01-02: shared/salesSystem.ts), made by the admin page's create button too. */
 export const LICENCE_PRODUCT_ID = 'krarok_web';
 export const licenceProductId = () => process.env.KRAROK_LICENCE_PRODUCT_ID || LICENCE_PRODUCT_ID;

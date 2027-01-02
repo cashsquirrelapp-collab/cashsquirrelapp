@@ -369,7 +369,7 @@ test('prompt: without the accounting slot the prompt is byte-identical to the ap
   // person follows how they write, never พี่ for everyone. Both recaptured.
   // secretary-v86 (owner, 2026-12-27: "แรกๆกูอยากให้เรียกแบบเพราะๆก่อน ... ก็ค่อยปรับตามเขา"): polite while their way of talking is
   // not known yet, matched little by little after. Both recaptured.
-  // secretary-v88 (owner, 2027-01-02): only the PLAN line of an account on no plan; see below for the two prompts here.
+  // secretary-v88 and v89 (owner, 2027-01-02 and 03): only the PLAN line of an account on no plan; see below for the two prompts here.
   // secretary-v87 (owner, 2027-01-01): one line in the board's rules, which neither prompt here carries; both byte-identical.
   const v30 = ['51771282b3421f0a24878b84a5b529f6e1fe8335356e1faeca0e3ef8390adf6a', 'eb7d617d4cadce00fc180c89e217159fdd44f3211e1c1948f25435f9c3dec75e'];
   slots.forEach((slot, index) => assert.equal(createHash('sha256').update(buildSystemPrompt(slot)).digest('hex'), v30[index]));

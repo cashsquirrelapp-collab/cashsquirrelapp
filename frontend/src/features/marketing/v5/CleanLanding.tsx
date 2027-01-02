@@ -12,9 +12,9 @@ import { MotionPathPlugin } from 'gsap/MotionPathPlugin';
 import { BookOpen, Bug, CircleHelp, Coins, Facebook, FileText, Instagram, Mail, Music2, NotebookPen, Plus, Wallet } from 'lucide-react';
 import { BrandLockup } from '../../../components/brand/BrandLogo';
 import { LineLogo } from '../../../components/ui/LineLogo';
-import { formatBaht, proPriceDetails, proPriceParts } from '../../../../../shared/proPricing';
-import { PLAN_LIMITS } from '../../../../../shared/plans';
-import { monthPromoCountdown, useMonthPromoRunning } from '../../billing/promoNotice';
+import { formatBaht, proPriceParts } from '../../../../../shared/proPricing';
+import { LICENCE_PRICES } from '../../../../../shared/salesSystem';
+import { monthPromoCountdown, useLicenceSale, useMonthPromoRunning } from '../../billing/promoNotice';
 import { currentLanguage } from '../../../i18n/currentLanguage';
 import { tr, trc, T } from '../../../i18n/tr';
 import '../v4/demos.css';
@@ -81,15 +81,15 @@ const NOTES = [
 // line; with `named`, each line opens with a plan's name, in bold, so each plan is easy to find.
 const FAQ: { q: string; a: string; args?: (string | number)[]; named?: true }[] = [
   { q: T('Krarok เหมาะกับใคร?'), a: T('ฟรีแลนซ์ ครีเอเตอร์ ติวเตอร์ และผู้ที่รับงานจากลูกค้าหลายราย ซึ่งต้องการติดตามว่ายอดใดได้รับแล้วและยอดใดค้างรับ') },
-  { q: T('Krarok มีค่าใช้จ่ายหรือไม่?'), a: T('ใช้บนเว็บได้ฟรี สมาชิกใหม่ใช้ Pro ได้ครบทุกอย่าง 7 วันโดยไม่ต้องใช้บัตร หลังจากนั้นใช้บนเว็บต่อได้ฟรี หรือสมัคร Pro เพื่อใช้ LINE และเลขา') },
-  { q: T('แบบฟรีกับ Pro ต่างกันอย่างไร?'),
-    a: T('ฟรี ใช้บนเว็บ ทั้งจัดการงาน จัดการเงิน ออกเอกสารเดือนละ {0} ฉบับ และเชื่อม Google Sheets ไม่รวม LINE และการคุยกับเลขา\nPro จ่ายรายเดือน {1} ได้ทุกอย่างในแบบฟรี พร้อมใช้ผ่าน LINE คุยกับเลขา ให้เลขาเตือนใน LINE และออกเอกสารไม่จำกัด'),
-    args: [PLAN_LIMITS.free.documentsPerMonth!, formatBaht(proPriceDetails('month').price)], named: true },
-  { q: T('ชำระค่า Pro อย่างไร?'), a: T('สแกน QR พร้อมเพย์จ่ายทีละเดือนได้ ไม่ต้องผูกบัตร และไม่ตัดเงินเอง หรือจ่ายด้วยบัตรแล้วให้ต่ออายุทุกเดือนก็ได้') },
-  { q: T('แบบฟรีแจ้งเตือนได้หรือไม่?'), a: T('ได้ เพิ่ม Krarok ไปหน้าจอโฮมแล้วเปิดการแจ้งเตือน ระบบจะแจ้งเตือนผ่านเว็บ ส่วนการแจ้งเตือนทาง LINE อยู่ในแพ็กเกจ Pro') },
-  { q: T('ออกใบเสนอราคาได้หรือไม่?'), a: T('ได้ทั้งแบบฟรีและ Pro พร้อมใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี และดาวน์โหลด PDF ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที ไม่ต้องสมัคร') },
+  { q: T('ทดลองใช้ก่อนได้หรือไม่?'), a: T('ได้ สมาชิกใหม่ใช้ Pro ได้ครบทุกอย่างฟรี 7 วัน โดยไม่ต้องใช้บัตร แล้วค่อยเลือกซื้อขาดหรือสมัคร Pro') },
+  { q: T('ซื้อขาดกับ Pro ต่างกันอย่างไร?'),
+    a: T('ซื้อขาด จ่ายครั้งเดียว ใช้บนเว็บได้ตลอด ทั้งจัดการงาน จัดการเงิน ออกเอกสาร และเชื่อม Google Sheets ไม่รวม LINE และการคุยกับเลขา\nPro จ่ายรายเดือน ได้ทุกอย่างในแบบซื้อขาด พร้อมใช้ผ่าน LINE คุยกับเลขา และให้เลขาเตือนใน LINE เลิก Pro แล้วยังใช้บนเว็บต่อได้ ไม่ต้องซื้อขาดเพิ่ม'),
+    named: true },
+  { q: T('ชำระเงินอย่างไร?'), a: T('สแกน QR พร้อมเพย์ได้เลย ไม่ต้องผูกบัตร ไม่บวกค่าธรรมเนียม หรือจ่ายด้วยบัตรก็ได้ ซื้อขาดจ่ายครั้งเดียว ส่วน Pro จ่ายทีละเดือน') },
+  { q: T('แบบซื้อขาดแจ้งเตือนได้หรือไม่?'), a: T('ได้ เพิ่ม Krarok ไปหน้าจอโฮมแล้วเปิดการแจ้งเตือน ระบบจะแจ้งเตือนผ่านเว็บ ส่วนการแจ้งเตือนทาง LINE อยู่ในแพ็กเกจ Pro') },
+  { q: T('ออกใบเสนอราคาได้หรือไม่?'), a: T('ได้ทั้งแบบซื้อขาดและ Pro พร้อมใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี และดาวน์โหลด PDF ทุกฉบับมีลิงก์ให้ลูกค้าเปิดดูหรือเซ็นยืนยันได้ทันที ไม่ต้องสมัคร') },
   { q: T('เชื่อมต่อ LINE อย่างไร?'), a: T('LINE อยู่ในแพ็กเกจ Pro และช่วงทดลอง แอด LINE Krarok บอกชื่อให้เลขาเรียก แล้วพิมพ์คุยได้เลย หรือถ้ามีบัญชีบนเว็บอยู่แล้ว ไปที่ ตั้งค่า > LINE แล้วกดเชื่อมต่อ') },
-  { q: T('ยกเลิก Pro ได้หรือไม่?'), a: T('ได้ทุกเมื่อ ปิดการต่ออายุได้ที่หน้าแพ็กเกจ ใช้ Pro ต่อได้จนถึงสิ้นรอบที่ชำระแล้ว หลังจากนั้นยังใช้บนเว็บต่อได้ฟรี') },
+  { q: T('ยกเลิก Pro ได้หรือไม่?'), a: T('ได้ทุกเมื่อ ปิดการต่ออายุได้ที่หน้าแพ็กเกจ ใช้ Pro ต่อได้จนถึงสิ้นรอบที่ชำระแล้ว หลังจากนั้นยังใช้บนเว็บต่อได้') },
 ];
 
 /** Thai lines that must break where they were written; each piece stays whole. */
@@ -227,6 +227,8 @@ export default function CleanLanding() {
   useRoundedLatin();
   useLightOnly();
   const promoRunning = useMonthPromoRunning();
+  // What the page sells first (owner, 2027-01-02); the price moves with the sale week by itself.
+  const price = (useLicenceSale() ? LICENCE_PRICES.sale : LICENCE_PRICES.regular).price;
   const root = React.useRef<HTMLDivElement>(null);
   // Owner, 2026-12-23: a computer is sold the web, a phone is sold LINE. The first screen's line and picture, the place of the big
   // board and the words about LINE follow the visitor's own screen.
@@ -434,7 +436,7 @@ export default function CleanLanding() {
         <section className="cl-pricing" aria-labelledby="cl-price-title">
           <div className="cl-head">
             <span className="cl-eyebrow">{trc('eyebrow', 'ราคา')}</span>
-            <h2 id="cl-price-title">{tr('กระดานจัดการงาน')} <span className="cl-underline gl-nw">{tr('ใช้บนเว็บได้ฟรี')}<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M3 14 C 60 4, 120 18, 180 9 S 270 6, 297 12" /></svg></span></h2>
+            <h2 id="cl-price-title">{tr('กระดานจัดการงาน')} <span className="cl-underline gl-nw">{tr('ซื้อขาดครั้งเดียว {0}', formatBaht(price))}<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M3 14 C 60 4, 120 18, 180 9 S 270 6, 297 12" /></svg></span></h2>
           </div>
           {/* the plan cards with an example behind every line (v6/PlanCards.tsx, owner 2026-12-08) */}
           <div id="pricing" className="cl-plans-v6"><Plans loginHref={LOGIN} /></div>

@@ -1156,12 +1156,13 @@ test('landing: the hero says what the app does and opens LINE at once; the page 
  for(const name of LANDING_HEADINGS)await expect(page.getByRole('heading',{name:new RegExp(name)})).toBeVisible();
  // every picture is described, or marked as decoration
  expect(await page.locator('main img:not([alt])').count()).toBe(0);
- // the free website and Pro (since 3 Jan 2570) at the price the app sells today
+ // ซื้อขาด and Pro (since 3 Jan 2570) at the price the app sells today
  const pricing=page.locator('#pricing');
  await expect(pricing).toContainText(formatBaht(proPriceParts('month').price));
- await expect(pricing).toContainText('฿0');
+ await expect(pricing).toContainText('ซื้อขาด');
+  await expect(pricing).toContainText(/฿(69|99)/);
  await expect(pricing).toContainText('ไม่รวมการใช้งานผ่าน LINE และการแจ้งเตือนทาง LINE');
- await expect(pricing).not.toContainText(/฿149|฿99|฿69|Plus/);
+ await expect(pricing).not.toContainText(/฿149|฿188|Plus/);
  expect(api.filter(a=>a!=='GET /api/auth'&&a!=='GET /api/public-stats'&&a!=='GET /api/popup-banners')).toEqual([]); // the page reads no account data and writes nothing (the signup total is only a number; the owner's banners are public)
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.locator('.cl-bar').getByRole('link',{name:'เข้าสู่ระบบ'}).click();
@@ -1176,7 +1177,7 @@ test('landing without motion: every section, its pictures and the questions are 
  for(const name of [...LANDING_HEADINGS,'ตั้งแต่วันนี้'])await expect(page.getByRole('heading',{name:new RegExp(name)})).toBeVisible();
  // each example described as a picture
  for(const name of [/หน้าตารางงานแบบบอร์ดของแอปบนคอม/,/^ตัวอย่างบอร์ดที่แต่งแล้ว/])await expect(page.getByRole('img',{name})).toBeVisible();
- await expect(page.getByText('Krarok มีค่าใช้จ่ายหรือไม่?')).toBeVisible();
+ await expect(page.getByText('ทดลองใช้ก่อนได้หรือไม่?')).toBeVisible();
  expect(await page.locator('main img').count()).toBeGreaterThan(5);
  await expect(page.locator('#top').getByRole('link',{name:/เพิ่มเพื่อนใน LINE/})).toBeVisible();
 });
@@ -1613,7 +1614,7 @@ test('Free plan documents: a 10-a-month counter, a credit line on every page, an
  // upgrade dialog with the reason is only for accounts that see every feature)
  await page.getByRole('button',{name:'ออกเอกสารใหม่'}).click();
  await page.getByRole('menuitem').first().click();
- await expect(page.getByRole('heading',{name:'อัปเกรด Pro',level:1})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'แพ็กเกจ',level:1})).toBeVisible();
  await expect(page.getByRole('button',{name:'บันทึกและสร้างเอกสาร'})).toHaveCount(0);
  expect(posts.length).toBe(1);
 });

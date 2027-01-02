@@ -29,7 +29,7 @@ const realFetch=globalThis.fetch;
 let server:Server, origin:string, order:any, session:any, creates=0, fulfilled:any[]=[], finished:any[]=[], expires=0, expirationFails=false;
 let paidOnce=false; let banned=false; let intent:any=null, intentCreates=0, qrCancelFails=false; let unknownQr=false; let qrBodies:any[]=[];
 let cardCycles:any[]=[], cardStates:any[]=[], cardSubscription:any=null;
-let flatMonth=false;
+let flatMonth=false,licenceMade=false;
 let subscriptionRow:any=null, extraCardRows:any[]=[], cardSyncRefused=false;
 const rateKeys: Array<{p_key:string;p_limit:number}>=[];
 // Owner, 2026-10-25: only the month is on sale for now. These tests check the 6-month and yearly flows for when they
@@ -40,7 +40,7 @@ before(async()=>{
   globalThis.fetch=async(input,init)=>{
     const url=String(input);
     if(!url.startsWith('https://prepaid.supabase.co/')) return realFetch(input,init);
-    const json=(body:any)=>new Response(JSON.stringify(body),{headers:{'content-type':'application/json'}});
+    const json=(body:any,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
     if(url.includes('/auth/v1/user')) return json(user);
     if(url.includes('/cashflow_rate_limit')) {rateKeys.push(JSON.parse(String(init?.body)));return json(true);}
     if(url.includes('/cashflow_session_active')) return json(true);
@@ -61,6 +61,8 @@ before(async()=>{
     if(url.includes('/rest/v1/cashflow_prepaid_orders')) return json(url.includes('status=in.')?(order && ['reserved','open'].includes(order.status)?[order]:[]):order);
     // What the database charges for a month of Pro: ฿188, and ฿169 once the owner ran the SQL (services/proMonthPrice.ts).
     if(url.includes('/cashflow_pro_month_amount')) return json(flatMonth?16900:18800);
+    // ซื้อขาด is sold once the owner ran the SQL too: before it the database does not know the function.
+    if(url.includes('/cashflow_web_licence_amount')) return licenceMade?json(licencePriceAt().total*100):json({code:'PGRST202',message:'no function'},404);
     const args=JSON.parse(String(init?.body||'{}'));
     if(url.includes('/cashflow_reserve_prepaid_checkout')) {
       const sold=args.p_tier==='web'?{months:1200,total:licencePriceAt().total}:PRO_PRICING[args.p_period as keyof typeof PRO_PRICING];
@@ -357,17 +359,27 @@ test('a month of Pro by QR and by card: ฿188 until the database says ฿169, t
   }
  } finally {flatMonth=false;forgetProMonthPrice();delete process.env.KRAROK_DIRECT_QR_ENABLED;delete process.env.KRAROK_CUSTOM_CARD_ENABLED;order=null;session=null;intent=null;}
 });
-test('ซื้อขาด is closed: the website is free (owner, 2027-01-03)',async()=>{
- order=null;session=null;intent=null;const before={creates,intentCreates};
+test('ซื้อขาด cannot be paid, announced or held against anyone before the database charges it, or where it is switched off',async()=>{
+ forgetProMonthPrice();order=null;session=null;intent=null;const before={creates,intentCreates};
  const closed=await checkout({action:'promptpay_checkout',period:'once',tier:'web'});
  assert.equal(closed.status,409);assert.equal(((await closed.json()) as any).code,'licence_closed');
- assert.equal('licence' in ((await (await realFetch(origin+'/api/billing',{headers})).json()) as any),false);
+ const waiting=(await (await realFetch(origin+'/api/billing',{headers})).json()) as any;
+ assert.deepEqual([waiting.licence,waiting.licence_ready,waiting.sales_lock],[false,false,false]);
+ // A minute's memory of a no: the owner runs the SQL, and the next question after it opens ซื้อขาด by itself.
+ licenceMade=true;forgetProMonthPrice();
+ const open=(await (await realFetch(origin+'/api/billing',{headers})).json()) as any;
+ assert.deepEqual([open.licence,open.licence_ready,open.sales_lock],[false,true,true]);
+ process.env.KRAROK_LICENCE_ENABLED='off';
+ try {
+  assert.equal((await checkout({action:'promptpay_checkout',period:'once',tier:'web'})).status,409);
+  assert.equal(((await (await realFetch(origin+'/api/billing',{headers})).json()) as any).licence_ready,false);
+ } finally {delete process.env.KRAROK_LICENCE_ENABLED;}
  assert.deepEqual({creates,intentCreates},before);
 });
 
-// Kept for later, sold only where it is switched on (shared/salesSystem.ts): once, by QR or card, never renewing, never twice.
+// Once, by QR or card, never renewing, never twice.
 test('ซื้อขาด by QR and by card: one payment of the day\'s price, said as what it is; the signed webhook records it',async()=>{
- process.env.KRAROK_LICENCE_ENABLED='on';
+ licenceMade=true;forgetProMonthPrice();
  resetQr();const total=licencePriceAt().total*100;
  const qr=await checkout({action:'promptpay_checkout',period:'once',tier:'web'});assert.equal(qr.status,200,await qr.clone().text());
  const shown:any=await qr.json();assert.equal(shown.destination,'qr');assert.equal(shown.amount,total);assert.equal(shown.months,1200);
@@ -380,7 +392,7 @@ test('ซื้อขาด by QR and by card: one payment of the day\'s price, 
  } finally {delete process.env.KRAROK_CUSTOM_CARD_ENABLED;}
 });
 test('ซื้อขาด is refused with a renewal or another period, to an account that already paid, and as Pro',async()=>{
- process.env.KRAROK_LICENCE_ENABLED='on';order=null;session=null;intent=null;const before={creates,intentCreates};
+ licenceMade=true;forgetProMonthPrice();order=null;session=null;intent=null;const before={creates,intentCreates};
  process.env.KRAROK_CUSTOM_CARD_ENABLED='true';
  try {
   assert.equal((await checkout({action:'checkout',period:'once',tier:'web',autoRenew:true,saveCard:true,consentVersion:CARD_CONSENT_VERSION})).status,400);
@@ -396,7 +408,6 @@ test('ซื้อขาด is refused with a renewal or another period, to an a
   assert.equal((await checkout({action:'checkout',period:'month'})).status,200);
  } finally {paidOnce=false;order=null;session=null;}
  assert.deepEqual({creates,intentCreates},{creates:before.creates+1,intentCreates:before.intentCreates},'only the Pro month reached Stripe');
- delete process.env.KRAROK_LICENCE_ENABLED;
 });
 
 test('ingress status polling cannot exhaust the independent purchase budget',async()=>{

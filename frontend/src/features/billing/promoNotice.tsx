@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { PRO_MONTH_REGULAR_FROM, PRO_MONTH_PROMO_LAST_DAY, PRO_MONTH_PROMO_NEXT_DAY, PRO_REGULAR_MONTHLY, formatBaht, proMonthPromoRunning } from '../../../../shared/proPricing';
+import { licenceOnSale, LOCK_FROM } from '../../../../shared/salesSystem';
 import { tr, trc } from '../../i18n/tr';
 import { dateLocale } from '../../utils';
 
@@ -47,11 +48,18 @@ function clockTo(deadline: number) {
   return { subscribe, secondsLeft: () => countdownTo(deadline).totalSeconds };
 }
 const monthClock = clockTo(PRO_MONTH_REGULAR_FROM);
+const licenceClock = clockTo(LOCK_FROM);
 
 /** Only the expiry boundary re-renders the surrounding prices; the digits update separately. */
 export function useMonthPromoRunning() {
   return useSyncExternalStore(monthClock.subscribe, proMonthPromoRunning, proMonthPromoRunning);
 }
+const licenceSale = () => licenceOnSale();
+/** Whether ซื้อขาด still costs its first-week price; turns false by itself when the week ends (shared/salesSystem.ts). */
+export function useLicenceSale() {
+  return useSyncExternalStore(licenceClock.subscribe, licenceSale, licenceSale);
+}
+
 /** The date and countdown share the exact boundary used by checkout pricing. */
 export function MonthPromoNotice({ className, testId }: { className: string; testId?: string }) {
   const remaining = useSyncExternalStore(monthClock.subscribe, monthClock.secondsLeft, monthClock.secondsLeft);
@@ -76,4 +84,25 @@ export function MonthPromoNotice({ className, testId }: { className: string; tes
       </span>
     </span>
   </p>;
+}
+
+/** How long ซื้อขาด keeps its first-week price (owner, 2027-01-02: "ขีดค่าเลข 99 แล้วก็นับ 1 อาทิตย์ ... เป็นเคาน์ดาวน์"): one small row,
+ *  the seconds ticking in orange, on the plans page and in the week's notice. Same boundary as checkout's price. */
+export function LicenceCountdown({ className = '', label = tr('ราคานี้หมดใน') }: { className?: string; label?: string }) {
+  const remaining = useSyncExternalStore(licenceClock.subscribe, licenceClock.secondsLeft, licenceClock.secondsLeft);
+  if (!remaining) return null;
+  const { days, hours, minutes, seconds } = countdownTo(LOCK_FROM, LOCK_FROM - remaining * 1000);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return <div className={`pf-count ${className}`}>
+    <span className="pf-count-label"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M10 2h4" /></svg>{label}</span>
+    <span role="timer" aria-live="off" aria-label={tr('เวลาที่เหลือ {0} วัน {1} ชั่วโมง {2} นาที {3} วินาที', days, hours, minutes, seconds)}
+      data-testid="promo-countdown" data-seconds-left={remaining} className="pf-count-digits">
+      <span aria-hidden="true" className="pf-count-chip"><b data-testid="promo-countdown-days">{pad(days)}</b><small>{trc('countdown', 'วัน')}</small></span>
+      <span aria-hidden="true" className="pf-count-chip"><b data-testid="promo-countdown-hours">{pad(hours)}</b></span>
+      <span aria-hidden="true" className="pf-count-colon">:</span>
+      <span aria-hidden="true" className="pf-count-chip"><b data-testid="promo-countdown-minutes">{pad(minutes)}</b></span>
+      <span aria-hidden="true" className="pf-count-colon">:</span>
+      <span key={seconds} aria-hidden="true" className="pf-count-chip is-seconds"><b data-testid="promo-countdown-seconds">{pad(seconds)}</b></span>
+    </span>
+  </div>;
 }

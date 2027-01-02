@@ -3,7 +3,7 @@
 // accounts created before kept the 14 days they were given. Owner, 2026-10-30: no free trial any more ("ทดลองฟรี
 // ... ไม่มีนะ ปิดไว้ซะ"): accounts created from NO_TRIAL_FROM get none; accounts created before keep the days they
 // were given until those end. Owner, 2027-01-02 ("สมาชิกใหม่ทุกคน รวมคนที่เข้ามาทาง LINE จากคลิปเก่า ทดลอง Pro เต็มๆ ฟรี 1 อาทิตย์"):
-// accounts created from WEEK_TRIAL_FROM have all of Pro for 7 days, then the website free or Pro (shared/salesSystem.ts).
+// accounts created from WEEK_TRIAL_FROM have all of Pro for 7 days, then choose ซื้อขาด or Pro (shared/salesSystem.ts).
 // Every server check, the app and the admin lists use this one rule so they cannot disagree.
 
 export const DAY_MS = 86_400_000;

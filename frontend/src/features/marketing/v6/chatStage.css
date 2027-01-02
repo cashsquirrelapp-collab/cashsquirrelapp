@@ -58,26 +58,26 @@
 .pc6-card.is-pro { --c-ink: #FFFFFF; --c-line: rgba(255, 255, 255, 0.1); --c-ic: rgba(255, 209, 102, 0.16); --c-ic-ink: #FFD166; background: linear-gradient(180deg, #24140E 0%, #170D09 100%);
   box-shadow: 0 28px 56px -22px rgba(194, 82, 30, 0.65), inset 0 0 0 1px rgba(255, 209, 102, 0.34); }
 .pc6-hero { position: relative; isolation: isolate; overflow: hidden; min-height: 176px; padding: 16px 18px 14px; border-radius: 24px; display: flex; flex-direction: column; align-items: flex-start; }
-.pc6-card.is-free .pc6-hero { background: linear-gradient(150deg, #FFA466 0%, #F2692C 48%, #C2441A 100%); }
+.pc6-card.is-web .pc6-hero { background: linear-gradient(150deg, #FFA466 0%, #F2692C 48%, #C2441A 100%); }
 .pc6-card.is-pro .pc6-hero { background: linear-gradient(150deg, #4A2416 0%, #7A3217 50%, #C9561F 100%); box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.22); }
 .pc6-glow { position: absolute; z-index: 0; right: -70px; top: -80px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0)); }
 .pc6-card.is-pro .pc6-glow { background: radial-gradient(closest-side, rgba(255, 199, 92, 0.6), rgba(255, 199, 92, 0)); }
 .pc6-char { --sq: 168px; position: absolute !important; z-index: 1; right: -6px; bottom: -14px; filter: drop-shadow(0 12px 18px rgba(40, 14, 4, 0.35)); pointer-events: none; }
 .pc6-hero > :not(.pc6-glow):not(.pc6-char) { position: relative; z-index: 2; }
 .pc6-badge { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.55; }
-.pc6-card.is-free .pc6-badge { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
+.pc6-card.is-web .pc6-badge { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
 .pc6-card.is-pro .pc6-badge { background: linear-gradient(90deg, #FFE7A3, #FFC24D); color: #3A1E10; }
 .pc6-name { max-width: 60%; margin: 6px 0 0; font-size: 30px; font-weight: 700; line-height: 1.25; color: #1C1917; }
-.pc6-card.is-free .pc6-name { color: #FFFFFF; }
+.pc6-card.is-web .pc6-name { color: #FFFFFF; }
 .pc6-card.is-pro .pc6-name { background: linear-gradient(90deg, #FFF1C9 0%, #FFC24D 60%, #FFE7A3 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .pc6-for { max-width: 60%; margin: 0; font-size: 13px; line-height: 1.5; color: #7A4A33; }
-.pc6-card.is-free .pc6-for, .pc6-card.is-pro .pc6-for { color: rgba(255, 255, 255, 0.88); }
+.pc6-card.is-web .pc6-for, .pc6-card.is-pro .pc6-for { color: rgba(255, 255, 255, 0.88); }
 .pc6-price { margin: 8px 0 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
 .pc6-figure { font-size: 36px; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; color: #1C1917; }
-.pc6-card.is-free .pc6-figure, .pc6-card.is-pro .pc6-figure { color: #FFFFFF; }
+.pc6-card.is-web .pc6-figure, .pc6-card.is-pro .pc6-figure { color: #FFFFFF; }
 .pc6-per { font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, 0.8); }
 .pc6-save { max-width: calc(100% - 124px); margin-top: 4px; padding: 1px 9px; border-radius: 12px; font-size: 12px; font-weight: 600; line-height: 1.5; }
-.pc6-card.is-free .pc6-save { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; }
+.pc6-card.is-web .pc6-save { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; }
 .pc6-card.is-pro .pc6-save { background: rgba(255, 209, 102, 0.22); color: #FFE7A3; box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.4); }
 .pc6-list { flex: 1; margin: 14px 6px 0; padding: 0; list-style: none; }
 .pc6-list li { display: flex; align-items: center; gap: 12px; padding: 9px 0; font-size: 14px; line-height: 1.5; color: var(--c-ink); }
@@ -197,7 +197,7 @@
 .fx6-close:focus-visible, .fx6-nav button:focus-visible, .fx6-go:focus-visible { outline: 2px solid #E65F2B; outline-offset: 2px; }
 .fx6-info { display: flex; flex-direction: column; gap: 14px; padding: 34px 32px 28px; overflow-y: auto; }
 .fx6-plan { align-self: flex-start; padding: 2px 11px; border-radius: 999px; font-size: 13px; font-weight: 700; line-height: 1.6; }
-.fx6-plan.is-free { background: #E65F2B; color: #FFFFFF; }
+.fx6-plan.is-web { background: #E65F2B; color: #FFFFFF; }
 .fx6-plan.is-pro { background: linear-gradient(90deg, #FFE7A3, #FFC24D); color: #3A1E10; }
 .fx6-info h3 { margin: 0; font-size: 28px; line-height: 1.35; color: #1C1917; }
 .fx6-info > p { margin: 0; font-size: 16px; line-height: 1.65; color: #4A4440; }
@@ -614,6 +614,14 @@ button.fx6-go { border: 0; padding: 0 16px; font-family: inherit; line-height: 1
 
 /* ซื้อขาด's first week (owner, 2027-01-02): ฿99 struck beside ฿69 and the days counting down; what it leaves out is said on the card. */
 .pc6-was { color: #FFFFFF; font-size: 18px; font-weight: 600; text-decoration-thickness: 2px; }
+.pc6-hero .pc6-count { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; margin-top: 14px; padding: 8px 10px; border-radius: 14px; background: rgba(20, 8, 4, 0.38); }
+.pc6-count .pf-count-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; line-height: 1.5; color: #FFFFFF; }
+.pc6-count .pf-count-digits { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.pc6-count .pf-count-chip { display: inline-flex; align-items: baseline; gap: 2px; padding: 3px 7px; border-radius: 8px; background: #FFFFFF; color: #1C1917; font-size: 15px; line-height: 1.35; }
+.pc6-count .pf-count-chip small { font-size: 11px; color: #57534E; }
+.pc6-count .pf-count-chip.is-seconds { background: #1C1917; color: #FFFFFF; }
+.pc6-count .pf-count-colon { font-weight: 600; color: #FFFFFF; }
+.pc6-hero:has(.pc6-count) .pc6-char { bottom: 48px; }
 .pc6-without { display: grid; gap: 6px; margin: 12px 6px 0; padding: 12px 0 0; border-top: 1px solid var(--c-line); list-style: none; }
 .pc6-without li { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 1.55; color: #57534E; }
 .pc6-without svg { flex: none; margin-top: 3px; }

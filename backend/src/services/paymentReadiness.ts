@@ -25,10 +25,11 @@ async function attempt<T>(read: () => Promise<T>, permission: string): Promise<{
   catch (error) { return permissionDenied(error) ? { permission } : {}; }
 }
 
-/** Whether a price not charged yet is planned: Pro's ฿169 flat month until the database reserves it (proMonthPrice.ts). */
+/** Whether a price not charged yet is planned: Pro's ฿169 flat month until the database reserves it (proMonthPrice.ts), and
+ *  ซื้อขาด's ฿99 before 11 Jan 2570. */
 const nextPricePlanned = (now: number, flat: boolean) => !flat || (licenceSold() && now < LOCK_FROM);
-/** Everything on sale: Pro's month (`flat`: at ฿169 already; else ฿188 and, to make beforehand, ฿169), and ซื้อขาด and Plus
- *  only where they are switched on. */
+/** Everything on sale: Pro's month (`flat`: at ฿169 already; else ฿188 and, to make beforehand, ฿169), ซื้อขาด, and Plus only
+ *  where it is switched on. */
 const planAll = async (stripe: PriceReader, livemode: boolean, now: number, flat: boolean): Promise<PlannedPrice[]> => [
   ...(flat ? [] : await planReprice(stripe, livemode, priceMomentsFrom(now), PRO_PERIODS_PRICED)),
   ...(now >= PRO_MONTH_REGULAR_FROM ? await planFlatMonth(stripe, livemode, now) : []),

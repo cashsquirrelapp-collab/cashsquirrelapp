@@ -70,14 +70,14 @@ export const licenceMomentsFrom = (now: number): readonly number[] => (now < LOC
 export async function planLicencePrices(stripe: PriceReader, livemode: boolean, now: number = Date.now()): Promise<PlannedPrice[]> {
   const plan: PlannedPrice[] = [];
   for (const at of licenceMomentsFrom(now)) {
-    const { price, total } = licencePriceAt(at);
+    const { total } = licencePriceAt(at);
     const lookupKey = prepaidLookup(LICENCE_PERIOD, at, LICENCE_TIER);
     const found = (await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 2 })).data;
     const current = found[0];
     const row: PlannedPrice = { kind: 'one_time', tier: LICENCE_TIER, period: LICENCE_PERIOD, lookupKey, from: bangkokDay(at), at,
       currentAmount: current ? (current.unit_amount ?? 0) / 100 : null, newAmount: total, action: 'create', params: {
         product: licenceProductId(), currency: 'thb', unit_amount: total * 100, lookup_key: lookupKey, transfer_lookup_key: true,
-        nickname: `Krarok website licence ฿${price} (฿${total} with the card fee, from ${bangkokDay(at)})`,
+        nickname: `Krarok website licence ฿${total} (no fee added, from ${bangkokDay(at)})`,
         metadata: { offer_version: PREPAID_OFFER, period: LICENCE_PERIOD, months: String(LICENCE_MONTHS), tier: LICENCE_TIER },
       } };
     const valid = current && validPrepaidPrice(current, LICENCE_PERIOD, livemode, at, LICENCE_TIER);

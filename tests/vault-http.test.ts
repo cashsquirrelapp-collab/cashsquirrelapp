@@ -28,6 +28,10 @@ before(async () => {
     if (url.includes('/auth/v1/user')) return json(user);
     if (url.includes('/rpc/cashflow_rate_limit') || url.includes('/rpc/cashflow_session_active')) return json(true);
     if (url.includes('/rest/v1/subscriptions')) return json(pro ? { status: 'active', current_period_end: '2099-01-01T00:00:00Z' } : null);
+    // Has it paid for ซื้อขาด? (services/licence.ts)
+    if (/\/rest\/v1\/cashflow_(prepaid_orders|card_cycles)/.test(url)) return json([]);
+    if (/\/rest\/v1\/cashflow_(private_state|user_roles)/.test(url)) return json(null);
+    if (url.includes('/rpc/cashflow_web_licence_amount')) return json({ code: 'PGRST202', message: 'no function' }, 404);
     if (url.includes('/rest/v1/cashflow_group_members')) return json(member ? { user_id: user.id } : null);
     if (url.includes('/rest/v1/cashflow_vault_files')) {
       const query = new URL(url).searchParams;
@@ -80,7 +84,7 @@ test('a free account keeps 100 MB; a file that does not fit is refused and nothi
   assert.equal(full.status, 402);
   const body = await full.json();
   assert.equal(body.code, 'vault_free_full');
-  assert.match(body.error, /คลังเอกสารใช้พื้นที่ครบ 100 MB แล้ว สมัคร Pro เพื่อเก็บได้ 5 GB/);
+  assert.match(body.error, /คลังเอกสารใช้พื้นที่ครบ 100 MB แล้ว ซื้อขาดเพื่อเก็บได้ 1 GB หรือสมัคร Pro เก็บได้ 5 GB/);
   assert.equal(rows.length, 1);
   // Deleting a file frees its space.
   rows = [];

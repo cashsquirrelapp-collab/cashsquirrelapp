@@ -43,9 +43,6 @@ const snapshot = {
   issuer_profile: null,
 };
 
-// A new account that has answered the welcome questions, so its name page does not cover the plans.
-const ANSWERED = { version: 'welcome-v1', status: 'COMPLETED', work_type: 'freelance', work_type_other: null, occupations: [], occupation_other: null, goals: [], updated_at: '2027-01-03T06:00:00.000Z' };
-
 const versions = {
   cashflow_jobs: {},
   cashflow_expenses: {},
@@ -58,6 +55,9 @@ const versions = {
     notif_settings: 1,
   },
 };
+
+/** A day in the week of ฿69 (owner, 2027-01-03). */
+const SALE = new Date('2027-01-04T03:00:00Z');
 
 // Paid: the squirrel walks out of its door at once (owner, 2026-10-29: no "สมัครสมาชิกสำเร็จ!" message in between).
 const proWelcome = (page: Page) => page.getByRole('dialog', { name: 'เลขากระรอกพร้อมช่วยงานคุณแล้ว' });
@@ -86,6 +86,7 @@ async function openPlans(
   dataExtra: Record<string, unknown> = {},
   proMonth = 169,
   createdAt = user.created_at,
+  licence = false,
 ): Promise<Request[]> {
   const billingRequests: Request[] = [];
 
@@ -100,11 +101,11 @@ async function openPlans(
   await page.route('**/api/usage-analytics', route => route.fulfill({ json: { ok: true } }));
   await page.route('**/api/account', route => route.fulfill({ json: { backupEmail: null } }));
   await page.route('**/api/data*', route => route.fulfill({
-    json: { snapshot, versions, subscription, package_features: {free_documents: packageEnabled}, ...dataExtra },
+    json: { snapshot, versions, subscription, package_features: {free_documents: packageEnabled}, web_licence: licence, licence_ready: true, sales_lock: true, ...dataExtra },
   }));
   await page.route('**/api/billing', async route => {
     if (route.request().method() === 'GET') {
-      await route.fulfill({json: {checkout_ready: checkoutReady, subscription, pro_month: proMonth}});
+      await route.fulfill({json: {checkout_ready: checkoutReady, subscription, pro_month: proMonth, licence, licence_ready: true, sales_lock: true}});
       return;
     }
     billingRequests.push(route.request());
@@ -135,7 +136,7 @@ async function openPlans(
   `}));
   await page.goto('/plans');
   // Phones name the page on the terracotta header; wider screens keep the page title.
-  await expect(page.getByRole('heading', { name: /^(อัปเกรด Pro|แพ็กเกจ Pro)$/ }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^แพ็กเกจ( Pro)?$/ }).first()).toBeVisible();
   // A fresh non-Pro account may get the daily Pro promo after data loads; close it when it comes.
   const promoClose = page.getByRole('button', { name: 'ปิด', exact: true });
   if (await promoClose.waitFor({ state: 'visible', timeout: 2_500 }).then(() => true, () => false)) {
@@ -174,7 +175,7 @@ test('a free account opens an inline card form for the monthly price', async ({ 
   }, stripeUrl);
 
   const plans = page.locator('#main-content');
-  await plans.getByRole('button', { name: 'จ่ายด้วยบัตร', exact: true }).click();
+  await plans.getByTestId('pro-actions').getByRole('button', { name: 'จ่ายด้วยบัตร', exact: true }).click();
 
   await expect.poll(() => requests.length).toBe(1);
   expect(requests[0].method()).toBe('POST');
@@ -186,7 +187,8 @@ test('a free account opens an inline card form for the monthly price', async ({ 
 });
 
 // Owner, 2027-01-03: the website is free and Pro is ฿169, scanned first without linking a card, with nothing added.
-test('the two plan cards stay readable on a phone: free beside Pro, scan to pay first, no fee, no period switch', async ({ page }) => {
+test('the two plan cards stay readable on a phone: ซื้อขาด beside Pro, scan to pay first, no fee, no period switch', async ({ page }) => {
+  await page.clock.setSystemTime(SALE);
   await page.setViewportSize({ width: 375, height: 812 });
   await openPlans(page, FREE, '');
   const plans = page.locator('#main-content');
@@ -204,7 +206,9 @@ test('the two plan cards stay readable on a phone: free beside Pro, scan to pay 
   await page.setViewportSize({ width: 375, height: 812 });
   const swipe = page.getByTestId('plan-tiers');
   await expect(swipe.locator('.pf-tier')).toHaveCount(2);
-  await expect(page.getByTestId('free-price')).toContainText('฿0');
+  await expect(page.getByTestId('web-price').locator('.plan-figure')).toHaveText('฿69');
+  await expect(page.getByTestId('web-deal')).toContainText('฿99');
+  await expect(page.getByTestId('web-actions').getByRole('button')).toHaveText(['สแกนจ่าย ฿69', 'จ่ายด้วยบัตร']);
   const price = page.getByTestId('pro-price').locator('.plan-figure');
   await expect(price).toHaveText('฿169');
   const size = await price.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
@@ -217,8 +221,8 @@ test('the two plan cards stay readable on a phone: free beside Pro, scan to pay 
   await expect.poll(async () => { const box = (await page.getByTestId('pro-card').boundingBox())!; return box.x >= 0 && box.x + box.width <= 375; }).toBe(true);
   await expect(page.getByTestId('pro-actions').getByRole('button')).toHaveText(['สแกนจ่าย ฿169', 'จ่ายด้วยบัตร']);
   await expect(page.getByRole('radio')).toHaveCount(0);
-  await expect(plans.getByText('จ่าย ฿169 เท่าที่แสดง ไม่บวกค่าธรรมเนียม')).toBeVisible();
-  await expect(plans).not.toContainText(/โทเคน|Plus|฿188|฿19(?!\d)|฿99|฿69/);
+  await expect(plans.getByText('จ่ายเท่าราคาที่แสดง ไม่บวกค่าธรรมเนียม')).toBeVisible();
+  await expect(plans).not.toContainText(/โทเคน|Plus|฿188|฿19(?!\d)|฿83|฿115/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
@@ -276,16 +280,17 @@ for (const [name, left] of [
 
 // The petting squirrel on the Pro card left with design F (owner, 2026-10-29: no squirrel on the plans page, phones too).
 
-test('plans page: only the free website and Pro, and nothing can be paid while the checkout is closed',async({page})=>{
+test('plans page: only ซื้อขาด and Pro, and nothing can be paid while the checkout is closed',async({page})=>{
   await page.setViewportSize({ width: 1280, height: 860 });
+  await page.clock.setSystemTime(SALE);
   const requests=await openPlans(page,FREE,'',{},false,false);
   const main=page.locator('#main-content'),card=page.getByTestId('pro-card');
   await expect(page.getByTestId('plan-tiers').locator('.pf-tier')).toHaveCount(2);
-  await expect(page.getByTestId('free-card').getByRole('heading',{name:'ฟรี',exact:true})).toBeVisible();
+  await expect(page.getByTestId('web-card').getByRole('heading',{name:'ซื้อขาด',exact:true})).toBeVisible();
   await expect(card.getByRole('heading',{name:'Pro',exact:true})).toBeVisible();
   await expect(page.getByTestId('pro-price').locator('.plan-figure')).toHaveText('฿169');
   await expect(card).toContainText('ใช้ผ่าน LINE พิมพ์บอกเลขาก็จดงานให้');
-  await expect(main).not.toContainText(/โทเคน|฿99|฿69|฿1,490|฿459/);
+  await expect(main).not.toContainText(/โทเคน|฿1,490|฿459/);
   await expect(page.getByRole('radio')).toHaveCount(0);
   await expect(card.getByRole('button',{name:'เปิดรับชำระเร็ว ๆ นี้',exact:true})).toBeDisabled();
   await expect(page.getByTestId('pro-actions').getByTestId('checkout-not-open')).toBeVisible();
@@ -294,28 +299,66 @@ test('plans page: only the free website and Pro, and nothing can be paid while t
   await expect(page.getByTestId('plan-compare')).toHaveCount(0);
   await page.getByTestId('compare-toggle').click();
   const table=page.getByTestId('plan-compare').getByRole('table');
-  await expect(table.getByRole('columnheader')).toHaveText([/สิ่งที่ได้/,/ฟรี.*฿0/,/Pro.*฿169/]);
+  await expect(table.getByRole('columnheader')).toHaveText([/สิ่งที่ได้/,/ซื้อขาด.*฿69/,/Pro.*฿169/]);
   expect(await textOverlapIssues(page)).toEqual([]);
   expect(requests).toEqual([]);
 });
 
-// Owner, 2027-01-03: LINE and เลขา are Pro's for accounts made from that day; the ones before keep them free.
-for (const [name, created, kept] of [['an account from before 3 Jan 2570', '2026-01-01T00:00:00Z', true], ['a new account after its trial', '2027-01-03T05:00:00Z', false]] as const) {
-  test(`${name}: the plans page says ${kept ? 'it keeps LINE and เลขา free' : 'LINE and เลขา are in Pro'}`, async ({ page }) => {
-    await page.clock.setSystemTime(new Date('2027-02-01T03:00:00Z'));
-    await page.setViewportSize({ width: 1280, height: 860 });
-    await page.route('**/api/assistant?bills=1', route => route.fulfill({ json: { enabled: true, plan: 'trial', tokensLeft: 100, trialLeft: null, resetsAt: null, tokenLimit: 100, requestLimit: null, bills: { used: 3, limit: 10 } } }));
-    await openPlans(page, FREE, '', {}, false, true, { snapshot: { ...snapshot, settings: { ...snapshot.settings, onboarding: ANSWERED } } }, 169, created);
-    await expect(page.getByTestId('plan-status')).toContainText(kept ? 'ใช้ Krarok ได้ฟรี รวมถึง LINE และเลขาตามเดิม' : 'ใช้ Krarok บนเว็บได้ฟรี LINE และเลขาอยู่ในแพ็กเกจ Pro');
-    await expect(page.getByTestId('free-without')).toHaveCount(kept ? 0 : 1);
-    // what the month has taken of the bills เลขา reads (owner, 2026-12-04), only where the plan has them
-    await expect(page.getByTestId('bill-usage')).toHaveText(kept ? ['เลขาอ่านบิลให้แล้ว 3 จาก 10 ใบในเดือนนี้'] : []);
-    await page.getByTestId('compare-toggle').click();
-    const cells = page.getByTestId('plan-compare').getByRole('row', { name: /^ใช้ผ่าน LINE/ }).getByRole('cell');
-    await expect(cells).toHaveText(kept ? ['มีใน ฟรี', 'มีใน Pro'] : ['ไม่มีใน ฟรี', 'มีใน Pro']);
-    expect(await textOverlapIssues(page)).toEqual([]);
+// Owner, 2027-01-03: ซื้อขาด ฿69 until 10 January, ฿99 from then; who has paid, and who may no longer add, is said above the cards.
+for (const [name, now, licence, price, says] of [
+  ['the week before', '2027-01-04T03:00:00Z', false, 69, 'ตั้งแต่ 11 ม.ค. 2570 บัญชีที่ยังไม่ชำระเปิดดูข้อมูลเดิมได้ แต่เพิ่มรายการใหม่ไม่ได้'],
+  ['after the lock', '2027-01-12T03:00:00Z', false, 99, 'เพิ่มรายการใหม่ได้เมื่อซื้อขาดหรือสมัคร Pro'],
+  ['bought', '2027-01-12T03:00:00Z', true, 99, 'ซื้อขาดแล้ว ใช้บนเว็บได้ตลอด'],
+] as const) test(`ซื้อขาด on the plans page, ${name}: its price, its buttons and what is said`, async ({ page }) => {
+  await page.clock.setSystemTime(new Date(now));
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.route('**/api/assistant?bills=1', route => route.fulfill({ json: { enabled: true, plan: 'trial', tokensLeft: 100, trialLeft: null, resetsAt: null, tokenLimit: 100, requestLimit: null, bills: { used: 3, limit: 10 } } }));
+  await openPlans(page, FREE, '', {}, false, true, { web_licence: licence, licence_ready: true, sales_lock: true }, 169, user.created_at, licence);
+  await expect(page.getByTestId('plan-status')).toContainText(says);
+  await expect(page.getByTestId('web-price').locator('.plan-figure')).toHaveText(`฿${price}`);
+  await expect(page.getByTestId('web-deal')).toHaveCount(price === 69 ? 1 : 0);
+  await expect(page.getByTestId('web-without')).toContainText('ไม่รวมการใช้งานผ่าน LINE');
+  await expect(page.getByTestId('web-actions').getByRole('button')).toHaveText(licence ? [] : [`สแกนจ่าย ฿${price}`, 'จ่ายด้วยบัตร']);
+  await expect(page.getByTestId('pro-actions').getByRole('button')).toHaveText(['สแกนจ่าย ฿169', 'จ่ายด้วยบัตร']);
+  // what the month has taken of the bills เลขา reads, only while the account still has เลขา
+  await expect(page.getByTestId('bill-usage')).toHaveText(price === 69 ? ['เลขาอ่านบิลให้แล้ว 3 จาก 10 ใบในเดือนนี้'] : []);
+  await page.getByTestId('compare-toggle').click();
+  await expect(page.getByTestId('plan-compare').getByRole('row', { name: /^ใช้ผ่าน LINE/ }).getByRole('cell')).toHaveText(['ไม่มีใน ซื้อขาด', 'มีใน Pro']);
+  expect(await textOverlapIssues(page)).toEqual([]);
+});
+
+test('ซื้อขาด by QR: ฿69 exactly, no fee, no card, and it asks for ซื้อขาด once', async ({ page }) => {
+  await page.clock.setSystemTime(SALE);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const requests = await openPlans(page, FREE, '');
+  await page.route('https://qr.stripe.com/test.png', route => route.fulfill({ contentType: 'image/png', body: PNG }));
+  await page.route('**/api/billing?order_id=*', route => route.fulfill({ json: { paymentStatus: 'pending' } }));
+  await page.route('**/api/billing', route => {
+    if (route.request().method() === 'GET') return route.fallback();
+    requests.push(route.request());
+    return route.fulfill({ json: { destination: 'qr', qrImage: 'https://qr.stripe.com/test.png', orderId: 'web-1', period: 'once', tier: 'web', amount: 6900, months: 1200, expiresAt: new Date(SALE.getTime() + 15 * 60_000).toISOString() } });
   });
-}
+  await page.getByTestId('web-actions').getByRole('button', { name: 'สแกนจ่าย ฿69', exact: true }).click();
+  const qr = page.getByRole('dialog', { name: 'สแกนเพื่อชำระเงิน' });
+  await expect(qr.getByText('฿69', { exact: true })).toBeVisible();
+  await expect(qr.getByTestId('qr-fee')).toHaveCount(0);
+  await expect(qr).not.toContainText(/Pro 1 เดือน|1200/);
+  expect(requests[0].postDataJSON()).toMatchObject({ action: 'promptpay_checkout', period: 'once', tier: 'web' });
+  expect(await textOverlapIssues(page)).toEqual([]);
+});
+
+test('until the database charges it, ซื้อขาด shows its price but cannot be paid, and nobody is warned or stopped', async ({ page }) => {
+  await page.clock.setSystemTime(new Date('2027-01-12T03:00:00Z'));
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.route('**/api/billing', route => route.fulfill({ json: { checkout_ready: true, subscription: FREE, pro_month: 188, licence: false, licence_ready: false, sales_lock: false } }));
+  await openPlans(page, FREE, '', {}, false, true, { web_licence: false, licence_ready: false, sales_lock: false });
+  await page.unroute('**/api/billing');
+  await page.route('**/api/billing', route => route.fulfill({ json: { checkout_ready: true, subscription: FREE, pro_month: 188, licence: false, licence_ready: false, sales_lock: false } }));
+  await page.reload();
+  await expect(page.getByTestId('web-actions').getByRole('button')).toHaveText(['เปิดรับชำระเร็ว ๆ นี้']);
+  await expect(page.getByTestId('plan-status')).toHaveCount(0);
+  await expect(page.getByTestId('pro-actions').getByRole('button').first()).toHaveText('สแกนจ่าย ฿188');
+});
 
 // Until the owner has run the price change (docs/PREPAID_BILLING.md) a month is still charged ฿188: the page and both
 // payment windows say so before anyone pays; at ฿169 there is one amount and no fee line.
@@ -324,7 +367,7 @@ for (const charged of [169, 188]) {
     await page.setViewportSize({ width: 390, height: 844 });
     await openPlans(page, FREE, '', {}, false, true, {}, charged);
     await expect(page.getByTestId('pro-price').locator('.plan-figure')).toHaveText('฿169');
-    await expect(page.locator('.pf-terms')).toContainText(charged === 169 ? 'จ่าย ฿169 เท่าที่แสดง ไม่บวกค่าธรรมเนียม' : 'ยอดที่ชำระตอนนี้ ฿188 รวมค่าธรรมเนียมชำระเงินแล้ว');
+    await expect(page.locator('.pf-terms')).toContainText(charged === 169 ? 'จ่ายเท่าราคาที่แสดง ไม่บวกค่าธรรมเนียม' : 'ยอดที่ชำระตอนนี้ ฿188 รวมค่าธรรมเนียมชำระเงินแล้ว');
     await page.route('https://js.stripe.com/**', route => route.fulfill({ contentType: 'application/javascript', body: `
      window.Stripe=function(){return {initCheckoutElementsSdk:function(){let el; return {
       loadActions:async()=>({type:'success',actions:{confirm:async()=>({type:'success'})}}),
@@ -834,8 +877,8 @@ for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) 
     await openPlans(page, { status: 'free', plan: null, current_period_end: null, cancel_at_period_end: false, stripe_status: null, has_subscription: false, intro_eligible: true, managed: false }, 'https://checkout.stripe.com/c/pay/cs_test_peek');
     const pro = page.getByTestId('pro-card');
     await pro.scrollIntoViewIfNeeded();
-    // "ทุกอย่างในแบบฟรี และ" is not a button
-    await expect(pro.getByRole('button', { name: /ทุกอย่างในแบบฟรี และ/ })).toHaveCount(0);
+    // "ทุกอย่างในแบบซื้อขาด และ" is not a button
+    await expect(pro.getByRole('button', { name: /ทุกอย่างในแบบซื้อขาด และ/ })).toHaveCount(0);
     const line = pro.locator('[data-peek="pro-0"]');
     await expect(line).toContainText('ใช้ผ่าน LINE พิมพ์บอกเลขาก็จดงานให้');
     expect(await textOverlapIssues(page)).toEqual([]);
@@ -846,7 +889,7 @@ for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) 
     const box = (await dialog.boundingBox())!;
     expect(box.x >= 0 && box.x + box.width <= size.width + 0.5).toBe(true);
     expect(await textOverlapIssues(page)).toEqual([]);
-    // the arrows walk Pro's lines; what is Pro's only says the free website does not have it
+    // the arrows walk Pro's lines; what is Pro's only says ซื้อขาด does not have it
     const peekWindow = page.getByRole('dialog');
     await peekWindow.getByRole('button', { name: 'ตัวอย่างถัดไป' }).click();
     await expect(peekWindow.locator('#fx6-title')).toHaveText('ตั้งเตือนใน LINE ตามเวลาที่เลือก');
@@ -857,14 +900,15 @@ for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) 
     await peekWindow.getByRole('button', { name: 'เลือกแพ็กเกจ Pro' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByTestId('pro-actions').getByRole('button').first()).toBeFocused();
-    // Free's lines open too, with no button to buy
-    const free = page.getByTestId('free-card');
-    await free.scrollIntoViewIfNeeded();
-    await free.locator('[data-peek="free-0"]').click();
+    // ซื้อขาด's lines open too, and lead back to its own buttons
+    const web = page.getByTestId('web-card');
+    await web.scrollIntoViewIfNeeded();
+    await web.locator('[data-peek="web-0"]').click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await expect(page.getByRole('dialog').locator('.fx6-go')).toHaveCount(0);
-    await page.keyboard.press('Escape');
+    expect(await textOverlapIssues(page)).toEqual([]);
+    await page.getByRole('dialog').locator('.fx6-go').click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('web-actions').getByRole('button').first()).toBeFocused();
   });
 }
 
@@ -876,11 +920,11 @@ test('plans page on a phone: the details sheet lists every line with its example
   await page.getByTestId('pro-more').click();
   const sheet = page.getByRole('dialog', { name: 'แพ็กเกจ Pro ได้อะไรบ้าง' });
   const lines = sheet.getByTestId('pro-examples').locator('li');
-  await expect(lines).toHaveCount(8); // "ทุกอย่างในแบบฟรี และ" and Pro's seven lines
+  await expect(lines).toHaveCount(8); // "ทุกอย่างในแบบซื้อขาด และ", Pro's six lines, and the web kept after Pro
   await expect(lines.first().getByRole('button')).toHaveCount(0);
-  await expect(sheet.locator('[data-peek^="pro-"]')).toHaveCount(7);
+  await expect(sheet.locator('[data-peek^="pro-"]')).toHaveCount(6);
   expect(await textOverlapIssues(page)).toEqual([]);
-  await sheet.locator('[data-peek="pro-6"]').click();
+  await sheet.locator('[data-peek="pro-5"]').click();
   const peek = page.getByRole('dialog', { name: 'คลังเก็บเอกสาร' });
   await expect(peek).toBeVisible();
   await expect(peek.locator('.fx6-compare-row.is-here')).toContainText('Pro');

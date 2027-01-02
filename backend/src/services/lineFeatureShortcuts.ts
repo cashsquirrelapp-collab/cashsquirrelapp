@@ -33,8 +33,8 @@ const commands: Record<string, 'vault' | 'wht50' | 'menu' | 'help' | 'invoice' |
   // The LINE menu's ติดต่อซัพพอร์ต tile (owner, 2026-12-04: "ช่องติดต่อซัพพอร์ตด้วยเวลาจะแจ้งปัญหา").
   ติดต่อซัพพอร์ต: 'support', ซัพพอร์ต: 'support', ติดต่อทีมงาน: 'support', ติดต่อเรา: 'support', ติดต่อแอดมิน: 'support',
   แจ้งปัญหา: 'support', แจ้งปัญหาการใช้งาน: 'support', ติดต่อ: 'support',
-  // Free / Pro (owner, 2026-11-16; two plans since 2027-01-03): the card with both plans and a button each (services/lineUpgrade.ts).
-  แพ็กเกจ: 'plans', ดูแพ็กเกจ: 'plans', สมัครแพ็กเกจ: 'plans', สมัครสมาชิก: 'plans', อัปเกรด: 'plans', อัพเกรด: 'plans',
+  // ซื้อขาด / Pro (owner, 2026-11-16; two plans since 2027-01-02): the card with both plans and a button each (services/lineUpgrade.ts).
+  แพ็กเกจ: 'plans', ดูแพ็กเกจ: 'plans', ซื้อขาด: 'plans', แบบซื้อขาด: 'plans', ราคาซื้อขาด: 'plans', ซื้อขาดราคาเท่าไหร่: 'plans', ซื้อขาดคืออะไร: 'plans', สมัครแพ็กเกจ: 'plans', สมัครสมาชิก: 'plans', อัปเกรด: 'plans', อัพเกรด: 'plans',
   สมัครpro: 'plans', สมัครplus: 'plans', เติมpro: 'plans', ราคาpro: 'plans', ราคาแพ็กเกจ: 'plans',
   ราคา: 'plans', ดูราคา: 'plans', ขอดูราคา: 'plans', ราคาเท่าไหร่: 'plans', ราคาเท่าไร: 'plans',
 };

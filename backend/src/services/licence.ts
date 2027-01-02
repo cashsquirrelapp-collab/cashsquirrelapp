@@ -2,18 +2,22 @@ import type { User } from '@supabase/supabase-js';
 import { getSupabaseAdmin } from '../config/supabase.js';
 import { HttpError } from '../http/guard.js';
 import type { PlanTier } from '../../../shared/plans.js';
-import { keepsLine, LOCKED_CODE, LOCKED_TEXT, lockStarted, salesAccess, type SalesAccess } from '../../../shared/salesSystem.js';
+import { LOCK_FROM, LOCKED_CODE, LOCKED_TEXT, lockStarted, salesAccess, type SalesAccess } from '../../../shared/salesSystem.js';
 import { trialEndsAt } from '../../../shared/trial.js';
 import { licenceSold } from './prepaidPlans.js';
+import { licenceReady } from './proMonthPrice.js';
 import { accountOf, reminderTier } from './reminderPlan.js';
 import { planTierForUser } from './vault.js';
 
 // Who may do what since January 2570 (owner, 2027-01-03: shared/salesSystem.ts). The server decides; the app only shows it.
 
-/** The lock on new records is off (the website is free); KRAROK_SALES_LOCK=on switches it on. */
-export const salesLockOn = (env: Record<string, unknown> = process.env): boolean => env.KRAROK_SALES_LOCK === 'on';
-/** Whether the lock holds at this moment. While it is off nothing asks the database anything more than it did. */
+/** The lock on new records, from 11 Jan 2570; KRAROK_SALES_LOCK=off switches it off without a release. */
+export const salesLockOn = (env: Record<string, unknown> = process.env): boolean => env.KRAROK_SALES_LOCK !== 'off';
+/** Whether the lock's day has come. Before it nothing asks the database anything more than it did. */
 export const salesLocked = (now: Date | number = Date.now()): boolean => salesLockOn() && lockStarted(now);
+/** Whether the lock holds: its day has come and ซื้อขาด can really be bought (services/proMonthPrice.ts), so nobody is ever
+ *  stopped for not paying what they have no way to pay. */
+export const lockHolds = async (now: Date | number = Date.now()): Promise<boolean> => salesLocked(now) && await licenceReady(+now);
 
 /**
  * Whether the account has paid once: ซื้อขาด, or a plan at any time (owner: "คนที่ซื้อ Pro ได้สิทธิ์ซื้อขาดไปด้วย ...
@@ -40,14 +44,15 @@ export interface AccountAccess extends SalesAccess { tier: PlanTier }
 /** What the account may do now. A licence that cannot be read counts as one: nobody who paid is ever locked out by a failure. */
 export async function accessOf(user: Pick<User, 'id' | 'created_at'>, now = Date.now(),
   deps: { tier?: typeof planTierForUser; licence?: typeof hasWebLicence } = {}): Promise<AccountAccess> {
+  const lock = await lockHolds(now);
   const [tier, licence] = await Promise.all([
     (deps.tier ?? planTierForUser)(user),
-    !salesLocked(now) && !deps.licence ? true : (deps.licence ?? hasWebLicence)(user.id).catch(error => {
+    !lock && !deps.licence ? true : (deps.licence ?? hasWebLicence)(user.id).catch(error => {
       console.error('licence: could not be read', { code: (error as { code?: string })?.code });
       return true;
     }),
   ]);
-  return { tier, ...salesAccess({ tier, licence, createdAt: user.created_at, now, lock: salesLockOn() }) };
+  return { tier, ...salesAccess({ tier, licence, createdAt: user.created_at, now, lock }) };
 }
 
 /** The same for an account known by its id alone (LINE, the scheduled jobs). */
@@ -66,20 +71,20 @@ export async function requireAddingId(userId: string, now = Date.now()): Promise
   if (!salesLocked(now)) return;
   if (!(await accessOfId(userId, now)).add) throw new HttpError(402, LOCKED_TEXT, LOCKED_CODE);
 }
-// Every LINE message asks, so an answer that is yes is remembered in this Worker until it could change: for good for an account
+// Every LINE message asks, so an answer that is yes is remembered in this Worker until it could change: until the lock for an account
 // that keeps LINE, to the end of its week for a new one, ten minutes for a paid plan. A no is never remembered.
 const openUntil = new Map<string, number>();
 const PAID_REMEMBERED_MS = 10 * 60_000;
 export const forgetAssistantOpen = () => openUntil.clear();
-/** Whether LINE and เลขา answer this account: Pro's, a new account's week, and every account made before it (keepsLine). */
+/** Whether LINE and เลขา answer this account: Pro's, a new account's week, and until the lock every account made before it. */
 export async function assistantOpenFor(userId: string, now = Date.now(), read: typeof accountOf = accountOf): Promise<boolean> {
-  if ((openUntil.get(userId) ?? 0) > now && !salesLocked(now)) return true;
+  if ((openUntil.get(userId) ?? 0) > now) return true;
   const { sub, createdAt } = await read(userId);
   const tier = reminderTier(sub, createdAt, now);
-  const { assistant } = salesAccess({ tier, createdAt, now, lock: salesLockOn() });
+  const { assistant } = salesAccess({ tier, createdAt, now, lock: await lockHolds(now) });
   if (assistant) {
     if (openUntil.size > 5000) openUntil.clear();
-    openUntil.set(userId, keepsLine(createdAt) ? Infinity : Math.max(trialEndsAt(createdAt)?.getTime() ?? 0, now + PAID_REMEMBERED_MS));
+    openUntil.set(userId, tier === 'free' ? Math.max(LOCK_FROM, now + 60_000) : Math.max(trialEndsAt(createdAt)?.getTime() ?? 0, now + PAID_REMEMBERED_MS));
   }
   return assistant;
 }

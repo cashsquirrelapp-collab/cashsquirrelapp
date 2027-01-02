@@ -9,7 +9,7 @@ import { jobReminderBubble } from '../services/lineReminders.js';
 import { writeReminderLines, type WrittenReminders } from '../services/jobReminderWriter.js';
 import { sendDueLineBroadcasts } from './line-broadcast.js';
 import { reminderTier, type ReminderSubscription } from '../services/reminderPlan.js';
-import { salesLockOn } from '../services/licence.js';
+import { lockHolds } from '../services/licence.js';
 import { salesAccess } from '../../../shared/salesSystem.js';
 import { sendPush, type PushOutcome } from '../services/webPush.js';
 import { loadDevices, saveDevices } from '../repositories/push.js';
@@ -23,7 +23,7 @@ import { buildLineUpgradeCard } from '../services/lineUpgrade.js';
 
 // เตือนงานตามวันและเวลา (owner, 2026-12-11: a LINE card for "แจ้งเตือนกูประมาณ 15:30" showed only the date, "ในการ์ดไม่มี
 // เวลาบอก"; shared/jobReminders.ts). At the time set on a job's reminder date, one LINE message per job from เลขา.
-// In LINE where LINE is the account's (shared/salesSystem.ts: Pro, the week of Pro, and accounts made before 3 Jan 2570), with the month's count of its plan. Where it
+// In LINE where LINE is the account's (shared/salesSystem.ts: Pro, the week of Pro, and until 11 Jan 2570 accounts made before it), with the month's count of its plan. Where it
 // is not, or no LINE is linked, to the devices that turned web notifications on (owner, 2027-01-02: "แบบซื้อขาดไม่มีแจ้งเตือนผ่าน
 // LINE แต่ถ้าเพิ่มเว็บไว้หน้าจอโฮมและเปิดแจ้งเตือน ให้แจ้งเตือนผ่านเว็บได้"): no count, no model call, the plain words. Any minute ("แจ้งเตือน 2:10"): run every minute (cloudflare/
 // schedule.ts), alone, or first in the quarter hours' delivery reminders run (send-delivery-reminders.ts), which keeps what
@@ -106,7 +106,7 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
   const byUser = new Map<string, ReminderJob[]>();
   for (const { userId, job } of due) byUser.set(userId, [...(byUser.get(userId) ?? []), job]);
   const userIds = [...byUser.keys()];
-  const [accounts, plans, month] = await Promise.all([deps.accounts(userIds), deps.plans(userIds), deps.monthReminders(userIds, day.slice(0, 7))]);
+  const [accounts, plans, month, lock] = await Promise.all([deps.accounts(userIds), deps.plans(userIds), deps.monthReminders(userIds, day.slice(0, 7)), lockHolds(now)]);
   let used = 4 + (deps.appointmentsAt ? 2 : 0);
   // The earliest time first: whoever a busy run had no room for goes first in the next.
   const order = userIds.sort((a, b) => Math.min(...byUser.get(a)!.map(job => Number(job.remindTime!.replace(':', ''))))
@@ -124,7 +124,7 @@ export async function sendJobReminders(deps: JobReminderDependencies, budget = J
       const person = await deps.person(userId);
       if (person.paused) { result.skipped += jobs.length; continue; }
       const tier = reminderTier(plans.get(userId), person.createdAt, now.getTime());
-      const lineUserId = account.lineUserId && salesAccess({ tier, createdAt: person.createdAt, now, lock: salesLockOn() }).assistant ? account.lineUserId : null;
+      const lineUserId = account.lineUserId && salesAccess({ tier, createdAt: person.createdAt, now, lock }).assistant ? account.lineUserId : null;
       if (!lineUserId) {
         const done = await pushReminders(deps, userId, jobs, day);
         used += done.requests; result.pushed += done.pushed; result.skipped += jobs.length - done.pushed;

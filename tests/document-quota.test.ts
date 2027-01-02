@@ -29,6 +29,9 @@ before(async () => {
     if (url.includes('/auth/v1/user')) return json(user);
     if (url.includes('/rpc/cashflow_rate_limit') || url.includes('/rpc/cashflow_session_active')) return json(true);
     if (url.includes('/rest/v1/subscriptions')) return json(pro ? { status: 'active', plan: null, current_period_end: '2099-01-01T00:00:00Z' } : null);
+    // Has it paid for ซื้อขาด? (services/licence.ts)
+    if (/\/rest\/v1\/cashflow_(prepaid_orders|card_cycles)/.test(url)) return json([]);
+    if (url.includes('/rpc/cashflow_web_licence_amount')) return json({ code: 'PGRST202', message: 'no function' }, 404);
     if (url.includes('/rest/v1/cashflow_account_snapshot')) {
       return json({ user_id: user.id, email: user.email, jobs: [], expenses: [], goals: [], invoices: [], notif_settings: {}, versions: { cashflow_invoices: {}, cashflow_documents: {} } });
     }

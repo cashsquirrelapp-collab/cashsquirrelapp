@@ -74,6 +74,9 @@ before(async()=>{
    return json({id:'monthly-reports',name:'monthly-reports',public:true});
   }
   if(url.includes('/rpc/cashflow_process_payment'))return failStripePayment?json({message:'private DB details',code:'XX000'},500):json(null);
+  // Has it paid for ซื้อขาด, and can ซื้อขาด be bought yet? (services/licence.ts, proMonthPrice.ts)
+  if(/\/rest\/v1\/cashflow_(prepaid_orders|card_cycles)/.test(url))return json([]);
+  if(url.includes('/rpc/cashflow_web_licence_amount'))return json({code:'PGRST202',message:'no function'},404);
   throw new Error('Unexpected mock endpoint '+url);
  };
  server=await new Promise<Server>(resolve=>{const instance=createApp().listen(0,'127.0.0.1',()=>resolve(instance));});

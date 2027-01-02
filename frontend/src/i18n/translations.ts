@@ -25,7 +25,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'nav.wht50': 'ติดตามใบ 50 ทวิ',
     'nav.assistant': 'เลขากระรอก',
     // Owner, 2026-10-28: "อัปเกรดโปร", so nobody wonders what membership the menu is about (was การสมัครสมาชิก / อัปเกรด).
-    'nav.plans': 'อัปเกรด Pro',
+    'nav.plans': 'แพ็กเกจ',
     // Members who already pay see the plan's name instead of the upgrade call (owner, 2026-10-28).
     'nav.plansMember': 'แพ็กเกจ Pro',
     'nav.settings': 'ตั้งค่า',
@@ -813,7 +813,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'nav.vault': 'Document vault',
     'nav.wht50': 'Track 50 Tawi',
     'nav.assistant': 'Krarok Assistant',
-    'nav.plans': 'Upgrade to Pro',
+    'nav.plans': 'Plans',
     'nav.plansMember': 'Pro plan',
     'nav.settings': 'Settings',
     'nav.moreTools': 'More Tools',

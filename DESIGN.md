@@ -260,21 +260,22 @@ Nothing the assistant draws sits in a box any more: it is part of the answer, li
 - Exceptions for this screen only (owner): gradient text on the greeting, glass content tiles, pill-round buttons.
 - Answers keep stable IDs; labels can change. Never put the nickname on documents.
 
-### What is sold (owner, 2027-01-03: "เอาตามนี้เลย ... สแกนจ่ายได้เลยนะไม่ต้องผูกบัตร ... ไม่บวกค่าธรรมเนียม")
+### What is sold (owner, 2027-01-03: "เอา 69 กับ 99 ตลอดชีพกลับมาขึ้นเว็บเลย"; "สแกนจ่ายได้เลยนะไม่ต้องผูกบัตร ... ไม่บวกค่าธรรมเนียม")
 
-Where an older note says otherwise (Plus, 3 months, a year, a fee on top, LINE on Free), this one holds.
+Where an older note says otherwise (Plus, 3 months, a year, a fee on top, a free website, LINE on Free), this one holds.
 
-- Two things on every surface (plans page, landing, LINE's cards, เลขา, terms): ฟรี on the website, and Pro ฿169 a month. Plus and longer
-  periods are not sold; members who have them keep them, and their renewals, as agreed.
-- The price shown is the price charged, for every way to pay. No fee row when there is no fee. Until the database charges ฿169
-  (`database/pro_month_169_2027_01.sql`), the amount with its fee is shown before paying, never a smaller one.
-- Scan to pay comes first and is said in words where Pro is offered: "สแกนจ่ายทีละเดือนได้ ไม่ต้องผูกบัตร". The card, renewing by itself, is the other way.
-- New accounts (from 3 Jan 2570) have all of Pro for 7 days, then the website free; LINE and เลขา are Pro's. Accounts from before keep LINE and เลขา
-  free with the limits they had. Say it at once when someone adds LINE, and on the plans page before paying. `shared/salesSystem.ts` decides.
-- Records are never held back: nobody is stopped from seeing or exporting their own work.
-- The free website reminds through the browser: เพิ่มไปหน้าจอโฮม in one press where the browser can install (`install.ts`), the arrow to the share
+- Two things on every surface (plans page, landing, LINE's cards, เลขา, terms): ซื้อขาด, paid once, the website for good, ฿69 until 10 Jan 2570 and
+  ฿99 after; and Pro ฿169 a month with LINE and เลขา, which brings ซื้อขาด with it. Plus and longer periods are not sold; members keep theirs.
+- The price shown is the price charged, for every way to pay. No fee row when there is no fee.
+- During the week ฿99 is struck beside ฿69 with the days counting down; both leave by themselves. Nothing is announced, sold or locked until the
+  database charges these amounts (`licenceReady`, `database/sales_prices_2027_01.sql`); until then the buttons say they open soon.
+- Scan to pay comes first and needs no card; the card is the second button.
+- New accounts (from 3 Jan 2570) have all of Pro for 7 days. Older ones keep LINE and เลขา until 11 Jan. From 11 Jan an account that has paid nothing
+  sees, edits and exports its records but adds none, and LINE and เลขา are Pro's. `shared/salesSystem.ts` decides.
+- Say that LINE is Pro's, not ซื้อขาด's, when someone adds LINE and on the plans page before paying.
+- The website reminds through the browser: เพิ่มไปหน้าจอโฮม in one press where the browser can install (`install.ts`), the arrow to the share
   button on an iPhone, and "open in Safari first" inside LINE or TikTok.
-- The page sells the work board first; money is the end of the story. Never Plus, a countdown or a notice of a coming charge.
+- The page sells the work board first; money is the end of the story.
 - Posters inside the app on phones take about half the screen at most (owner, 2027-01-03: "แบนเนอร์ในมือถือมันใหญ่ไป").
 
 ### Plans page (owner, 2026-10-29; design F, phones too)

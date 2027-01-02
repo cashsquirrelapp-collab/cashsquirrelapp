@@ -1,11 +1,14 @@
--- Krarok, 2027-01-02: ซื้อขาด (the website, paid once). The owner runs this once in the Supabase SQL editor.
--- It changes four things; every earlier order, amount and plan stays exactly as it is:
---   1. orders may be of tier 'web' (ซื้อขาด) beside 'pro' and 'plus';
---   2. the amount check also accepts ซื้อขาด: 8300 (฿69 + the card fee) and 11500 (฿99 + the card fee), in satang, once (1,200 months);
---   3. cashflow_web_licence_amount: 8300 until 10 Jan 2570, 11500 from 11 Jan 2570 00:00 Bangkok (shared/salesSystem.ts);
---   4. cashflow_reserve_prepaid_checkout reserves it (copied from the live function of 2026-12-04, with those lines added).
+-- Krarok, 2027-01-03: the prices of January 2570 in one file. The owner runs this once in the Supabase SQL editor, after the new
+-- version is live and after the create-prices button on the admin page's payment check was pressed.
+-- It replaces database/pro_month_169_2027_01.sql and database/web_licence_2027_01.sql, which need not be run.
+-- It changes five things; every earlier order, amount, renewal and plan stays exactly as it is:
+--   1. orders may be of tier 'web' (ซื้อขาด, the website paid once) beside 'pro' and 'plus';
+--   2. the amount check also accepts 16900 for a month of Pro, and 6900 and 9900 for ซื้อขาด (in satang, no fee added);
+--   3. cashflow_pro_month_amount answers 16900 (฿169) from the moment this is run;
+--   4. cashflow_web_licence_amount answers 6900 (฿69) until 10 Jan 2570 and 9900 (฿99) from 11 Jan 2570 00:00 Bangkok;
+--   5. cashflow_reserve_prepaid_checkout reserves ซื้อขาด (copied from the live function of 2026-12-04, with those lines added).
 -- ซื้อขาด never counts as a plan: cashflow_refresh_effective_subscription reads 'pro' and 'plus' orders only.
--- Safe to run twice, and safe to run before the app sells it: nothing changes for anyone until a 'web' order exists.
+-- Safe to run twice. The app sees the new amounts by itself within a minute.
 begin;
 
 alter table public.cashflow_prepaid_orders drop constraint if exists cashflow_prepaid_orders_tier_check;
@@ -13,15 +16,26 @@ alter table public.cashflow_prepaid_orders add constraint cashflow_prepaid_order
 
 alter table public.cashflow_prepaid_orders drop constraint if exists cashflow_prepaid_orders_amount_check;
 alter table public.cashflow_prepaid_orders add constraint cashflow_prepaid_orders_amount_check check (
-     (tier = 'pro'  and period = 'month'    and months = 1    and amount in (15900, 17700, 18800, 27100))
+     (tier = 'pro'  and period = 'month'    and months = 1    and amount in (15900, 16900, 17700, 18800, 27100))
   or (tier = 'pro'  and period = 'quarter'  and months = 3    and amount in (48900))
   or (tier = 'pro'  and period = 'halfYear' and months = 6    and amount in (84900, 89500))
   or (tier = 'pro'  and period = 'year'     and months = 12   and amount in (149000, 156200))
   or (tier = 'plus' and period = 'month'    and months = 1    and amount in (11500))
   or (tier = 'plus' and period = 'quarter'  and months = 3    and amount in (29200))
   or (tier = 'plus' and period = 'year'     and months = 12   and amount in (93800))
-  or (tier = 'web'  and period = 'once'     and months = 1200 and amount in (8300, 11500))
+  or (tier = 'web'  and period = 'once'     and months = 1200 and amount in (6900, 9900))
 );
+
+create or replace function public.cashflow_pro_month_amount(p_at timestamptz)
+ returns bigint
+ language sql
+ immutable
+ set search_path to ''
+as $function$
+  select 16900::bigint;
+$function$;
+revoke all on function public.cashflow_pro_month_amount(timestamptz) from public, anon, authenticated;
+grant execute on function public.cashflow_pro_month_amount(timestamptz) to service_role;
 
 create or replace function public.cashflow_web_licence_amount(p_at timestamptz)
  returns bigint
@@ -29,7 +43,7 @@ create or replace function public.cashflow_web_licence_amount(p_at timestamptz)
  immutable
  set search_path to ''
 as $function$
-  select case when p_at < timestamptz '2027-01-10 17:00:00+00' then 8300::bigint else 11500::bigint end;
+  select case when p_at < timestamptz '2027-01-10 17:00:00+00' then 6900::bigint else 9900::bigint end;
 $function$;
 revoke all on function public.cashflow_web_licence_amount(timestamptz) from public, anon, authenticated;
 grant execute on function public.cashflow_web_licence_amount(timestamptz) to service_role;
@@ -79,5 +93,5 @@ end; $function$;
 
 commit;
 
--- What to see after it ran: one row, 8300 before 11 Jan 2570 and 11500 from then on.
-select public.cashflow_web_licence_amount(now()) as licence_amount_now;
+-- What to see after it ran: one row, 16900 and 6900 (9900 from 11 Jan 2570).
+select public.cashflow_pro_month_amount(now()) as pro_169, public.cashflow_web_licence_amount(now()) as lifetime_69_then_99;

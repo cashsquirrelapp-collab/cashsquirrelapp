@@ -62,7 +62,7 @@ export function safeLineDestination(value: unknown): string | undefined {
   // The plans page from LINE's plan cards (services/lineUpgrade.ts): which plan to show first.
   if (url.pathname === '/plans') {
     const tier = url.searchParams.get('tier');
-    if (tier === 'free' || tier === 'pro') query.set('tier', tier);
+    if (tier === 'web' || tier === 'pro') query.set('tier', tier);
   }
   query.set('from', 'line');
   return `${url.pathname}?${query}`;

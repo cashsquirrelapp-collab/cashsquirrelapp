@@ -1,3 +1,4 @@
+import { LOCK_FROM } from '../shared/salesSystem.js';
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
@@ -126,15 +127,16 @@ test('the owner\'s button creates the missing prices, and the answer after it is
   const writes = stripeCalls.filter(call => call.startsWith('POST '));
   const prices = writes.filter(call => call === 'POST /v1/prices');
   assert.equal(body.created, prices.length);
-  // Pro's month for the card and the QR: today's amount, and ฿169 made beforehand (owner, 2027-01-03). Nothing else is sold.
-  assert.equal(prices.length, 4, writes.join(', '));
-  assert.deepEqual(writes.filter(call => call !== 'POST /v1/prices'), []);
+  // Pro's month for the card and the QR: today's amount, and ฿169 made beforehand; ซื้อขาด's product once, with ฿69 and, until 11 Jan,
+  // ฿99 to come (owner, 2027-01-03).
+  assert.equal(prices.length, Date.now() < LOCK_FROM ? 6 : 5, writes.join(', '));
+  assert.deepEqual(writes.filter(call => call !== 'POST /v1/prices'), ['POST /v1/products']);
   assert.equal(body.status, 'ready');
   // Then the owner changes the database: still ready, at ฿169 alone.
   proMonth = 16900;
   const after = await (await realFetch(`${origin}/api/admin-payment-readiness`, { headers })).json() as { status: string; prices: { items: { expected: number; state: string }[] } };
   assert.equal(after.status, 'ready');
-  assert.deepEqual(after.prices.items.map(item => [item.expected, item.state]), [[169, 'ok'], [169, 'ok']]);
+  assert.deepEqual(after.prices.items.map(item => [item.expected, item.state]), [[169, 'ok'], [169, 'ok'], ...(Date.now() < LOCK_FROM ? [[69, 'ok']] : []), [99, 'ok']]);
 });
 
 test('anyone else, a wrong action or a crafted body: refused before Stripe is touched', async () => {

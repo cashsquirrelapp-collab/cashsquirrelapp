@@ -251,9 +251,9 @@ export default withGuard(async (req, res) => {
 
   try {
     if (body.action === 'start' || body.action === 'createTemplate') {
-      // Every plan connects a sheet (shared/plans.ts sheets).
+      // Every plan connects a sheet (shared/plans.ts sheets); ซื้อขาด and Pro from 11 Jan 2570 (services/licence.ts).
       await requireAdding(user);
-      if (!PLAN_LIMITS[await planTierForUser(user)].sheets) throw new HttpError(402, 'เชื่อม Google Sheets ได้ในแพ็กเกจ Pro', 'plan_required');
+      if (!PLAN_LIMITS[await planTierForUser(user)].sheets) throw new HttpError(402, 'เชื่อม Google Sheets ได้เมื่อซื้อขาดหรือสมัคร Pro', 'plan_required');
     }
     if (body.action === 'start') {
       await rateLimit('google-start', user.id, 10, 600);
